@@ -24,7 +24,7 @@ All endpoints provide methods for resolving links:
     Uri LinkTemplate(string rel, IDictionary<string, object> variables);
     ```
 
-    These methods use cached data from the last response. On cache miss, they perform a lazy lookup using HTTP `HEAD`.
+    These methods use the endpoint's [cached links](#link-caching). On cache miss, they perform a lazy lookup using HTTP `HEAD`.
 
 === "Java"
 
@@ -39,7 +39,7 @@ All endpoints provide methods for resolving links:
     URI linkTemplate(String rel, Map<String, Object> variables);
     ```
 
-    These methods use cached data from the last response. On cache miss, they perform a lazy lookup using HTTP `HEAD`.
+    These methods use the endpoint's [cached links](#link-caching). On cache miss, they perform a lazy lookup using HTTP `HEAD`.
 
 === "Kotlin"
 
@@ -54,7 +54,7 @@ All endpoints provide methods for resolving links:
     fun linkTemplate(rel: String, variables: Map<String, Any>): URI
     ```
 
-    These methods use cached data from the last response. On cache miss, they perform a lazy lookup using HTTP `HEAD`.
+    These methods use the endpoint's [cached links](#link-caching). On cache miss, they perform a lazy lookup using HTTP `HEAD`.
 
 === "TypeScript"
 
@@ -69,4 +69,17 @@ All endpoints provide methods for resolving links:
     linkTemplate(rel: string, variables: { [key: string]: any; }): URL;
     ```
 
-    These methods use cached data from the last response. They throw a `NotFoundError` on a cache miss, so send a request to the endpoint first.
+    These methods use the endpoint's [cached links](#link-caching). They throw a `NotFoundError` on a cache miss, so send a request to the endpoint first.
+
+## Link caching
+
+Each endpoint caches the links from its responses:
+
+- If a response contains any links, they replace the cached links.
+- If a `GET` request returns `200 OK` or `204 No Content` without links, the cached links are cleared, since the resource no longer has any.
+- Otherwise the cached links stay as they are. This covers responses to other methods (e.g., `OPTIONS`, `PUT` or `DELETE`) that carry no links.
+
+Two kinds of responses never change the cached links, even if they contain links:
+
+- `304 Not Modified`, since the cached response is still current.
+- Creating an element in a [collection](../endpoints/generic/collection.md), since links in that response describe the new element rather than the collection. They are ignored; the returned element endpoint gets its links from its own responses.
