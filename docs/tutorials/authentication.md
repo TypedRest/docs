@@ -247,24 +247,24 @@ Tokens from an OAuth 2.0 identity server expire, so a fixed header is not enough
 
 === "TypeScript"
 
-    Derive from `FetchHttpClient` to add the token to each request and refresh it on a `401 Unauthorized`:
+    Derive from `DelegatingHttpClient` to add the token to each request and refresh it on a `401 Unauthorized`. `DelegatingHttpClient` passes requests and default headers on to an inner client, a `FetchHttpClient` unless you pass another one:
 
     ```typescript
-    import { FetchHttpClient, HttpMethod } from "typedrest/http";
+    import { DelegatingHttpClient, HttpClient, HttpMethod } from "typedrest/http";
 
     interface AccessToken {
         value: string;
         expiresAt: number; // milliseconds since the epoch
     }
 
-    export class OAuthHttpClient extends FetchHttpClient {
+    export class OAuthHttpClient extends DelegatingHttpClient {
         private token?: AccessToken;
 
-        constructor(private readonly tokenSource: () => Promise<AccessToken>) {
-            super();
+        constructor(private readonly tokenSource: () => Promise<AccessToken>, inner?: HttpClient) {
+            super(inner);
         }
 
-        async send(uri: URL, method: HttpMethod, signal?: AbortSignal, headers?: HeadersInit, body?: BodyInit) {
+        override async send(uri: URL, method: HttpMethod, signal?: AbortSignal, headers?: HeadersInit, body?: BodyInit) {
             const response = await super.send(uri, method, signal, await this.withBearer(headers), body);
             if (response.status !== 401) return response;
 

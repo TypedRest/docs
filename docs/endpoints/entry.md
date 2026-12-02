@@ -104,7 +104,7 @@ Every endpoint sends its requests through the HTTP client of the entry endpoint 
     client.httpClient.defaultHeaders.set("X-Api-Key", apiKey);
     ```
 
-    To change how requests are sent, pass your own implementation of `HttpClient` as the fifth constructor argument, for example a class derived from `FetchHttpClient`.
+    To change how requests are sent, pass your own implementation of `HttpClient` as the fifth constructor argument. Derive decorators from `DelegatingHttpClient`, which passes requests and `defaultHeaders` on to an inner client (a `FetchHttpClient` by default), so headers such as `Accept` keep working.
 
 ## Authentication
 
@@ -145,7 +145,20 @@ Send a fixed key or token as a [default header](#http-client), for example `Auth
 
 Tokens from an OAuth 2.0 identity server expire, so the client has to request them, reuse them while they are valid and renew them.
 
-- In .NET, the [TypedRest.OAuth](../setup/dotnet.md#oauth-20) package does this for the client credentials flow.
-- TypedRest for the JVM and for TypeScript have no built-in OAuth support. Add the token with an OkHttp interceptor or an `HttpClient` derived from `FetchHttpClient`; the [Authentication](../tutorials/authentication.md#oauth-20-tokens-that-expire) tutorial shows both.
+=== "C#"
+
+    The [TypedRest.OAuth](../setup/dotnet.md#oauth-20) package does this for the client credentials flow.
+
+=== "Java"
+
+    Add the token with an OkHttp interceptor; the [Authentication](../tutorials/authentication.md#oauth-20-tokens-that-expire) tutorial shows the details.
+
+=== "Kotlin"
+
+    Add the token with an OkHttp interceptor; the [Authentication](../tutorials/authentication.md#oauth-20-tokens-that-expire) tutorial shows the details.
+
+=== "TypeScript"
+
+    Add the token with an `HttpClient` derived from `DelegatingHttpClient`; the [Authentication](../tutorials/authentication.md#oauth-20-tokens-that-expire) tutorial shows the details.
 
 A rejected request throws an `AuthenticationException`/`AuthenticationError` (`401`) or an authorization exception (`403`); see [Exception mapping](../error-handling/index.md).
