@@ -157,6 +157,7 @@ Type and property names are derived from the path segments:
 - The element of a collection gets the `Element` suffix, e.g. `ContactElementEndpoint`.
 - `kebab-case`, `snake_case` and `camelCase` segments are all converted to `PascalCase` for C#, and to `camelCase` for TypeScript, Kotlin and Java.
 - DTO types are named after the schemas in `components`, in a namespace (C#), package (Kotlin/Java) or directory (TypeScript) you can keep separate from the endpoints.
+- Request and response bodies defined inline rather than in `components` get DTO types named after their endpoint. Inline schemas nested in them get the property name appended.
 
 If the same name would be generated in more than one place, the parent name is used as a prefix to disambiguate.
 
