@@ -106,6 +106,8 @@ Every endpoint sends its requests through the HTTP client of the entry endpoint 
 
     To change how requests are sent, pass your own implementation of `HttpClient` as the fifth constructor argument. Derive decorators from `DelegatingHttpClient`, which passes requests and `defaultHeaders` on to an inner client (a `FetchHttpClient` by default), so headers such as `Accept` keep working.
 
+Default headers apply to every request. To add headers to individual calls, or to capture the raw responses behind a call, see [Intercepting requests](../tutorials/intercepting-requests.md).
+
 ## Authentication
 
 Since all requests go through the entry endpoint's HTTP client, authentication is configured there too.

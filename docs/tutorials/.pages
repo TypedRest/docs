@@ -5,6 +5,7 @@ nav:
   - from-openapi.md
   - authentication.md
   - dependency-injection.md
+  - intercepting-requests.md
   - command-line.md
   - concurrency.md
   - paging.md

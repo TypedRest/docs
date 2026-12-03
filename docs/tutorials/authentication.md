@@ -366,4 +366,5 @@ Instead of handling `403` after the fact, you can often ask first. Endpoints rec
 ## Next steps
 
 - [Dependency injection](dependency-injection.md): configure authentication for a client registered in ASP.NET Core.
+- [Intercepting requests](intercepting-requests.md): more interceptors on the HTTP client, for per-call headers and capturing responses.
 - [Command-line tool](command-line.md): CLI clients that prompt for and cache a token.

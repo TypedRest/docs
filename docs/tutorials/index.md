@@ -20,6 +20,9 @@ Pick one of these depending on whether your API has an OpenAPI document:
 [Dependency injection](dependency-injection.md)
 : Register a client in ASP.NET Core and configure its HTTP client.
 
+[Intercepting requests](intercepting-requests.md)
+: Use interceptors on the HTTP client to add headers to individual calls, such as correlation IDs, or to capture raw responses for audit logs.
+
 [Command-line tool](command-line.md)
 : Turn a .NET client into a command-line interface.
 
