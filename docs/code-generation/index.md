@@ -4,6 +4,9 @@ TypedRest can build clients for you: the code generation tool reads an [OpenAPI/
 
 It can generate C#, Java, Kotlin and TypeScript clients.
 
+!!! tip "Prefer to let an AI agent do this?"
+    The [`typedrest-client` skill](https://github.com/TypedRest/agent-skills) can run the generator, review what it inferred and write overrides for you.
+
 ## Two ways to use it
 
 [Source generator](source-generator.md)

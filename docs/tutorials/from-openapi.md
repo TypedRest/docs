@@ -4,6 +4,9 @@ If your API has an [OpenAPI](https://swagger.io/resources/open-api/) document, T
 
 The [Code generation](../code-generation/index.md) section describes each tool in detail. This page shows how they fit together.
 
+!!! tip "Prefer to let an AI agent do this?"
+    The [`typedrest-client` skill](https://github.com/TypedRest/agent-skills) follows the same steps.
+
 ## 1. The spec
 
 Save this as `addressbook.yml`. Besides the paths from the example API it has one more: `/contacts/{id}/events`, which pushes a contact's changes as [Server-Sent Events](../endpoints/reactive/sse.md).

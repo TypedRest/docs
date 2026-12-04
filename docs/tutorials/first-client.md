@@ -28,6 +28,9 @@ This tutorial builds a client for the [example address book API](index.md#the-ex
 
 If your API has an OpenAPI document, you can [generate the client](from-openapi.md) instead. Reading this tutorial first still helps you understand what the generator produces.
 
+!!! tip "Prefer to let an AI agent do this?"
+    The [`typedrest-client` skill](https://github.com/TypedRest/agent-skills) can write the endpoint tree for you.
+
 ## 1. Install TypedRest
 
 Follow the [setup guide](../setup/index.md) for your language and add the [entity classes](index.md#the-example-api) to your project.
