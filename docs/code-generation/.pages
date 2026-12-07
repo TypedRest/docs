@@ -4,3 +4,4 @@ nav:
   - source-generator.md
   - cli.md
   - custom-code.md
+  - dto.md

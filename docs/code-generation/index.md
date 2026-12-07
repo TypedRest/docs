@@ -159,29 +159,12 @@ Type and property names are derived from the path segments:
 - Collection and indexer endpoints are depluralized, e.g. `/contacts` becomes a `ContactCollectionEndpoint` exposed as a `Contacts` property.
 - The element of a collection gets the `Element` suffix, e.g. `ContactElementEndpoint`.
 - `kebab-case`, `snake_case` and `camelCase` segments are all converted to `PascalCase` for C#, and to `camelCase` for TypeScript, Kotlin and Java.
-- DTO types are named after the schemas in `components`, in a namespace (C#), package (Kotlin/Java) or directory (TypeScript) you can keep separate from the endpoints.
-- Request and response bodies defined inline rather than in `components` get DTO types named after their endpoint. Inline schemas nested in them get the property name appended.
 
 If the same name would be generated in more than one place, the parent name is used as a prefix to disambiguate.
 
-DTO *members* are an exception in TypeScript: they keep the exact name used on the wire, because TypedRest for TypeScript deserializes with `JSON.parse()` and so has no way to map a property to a differently named field.
+## DTOs
 
-## Serializers
-
-Generated DTOs have to be annotated for whichever [serializer](../serializers/json.md) the endpoint uses at runtime, so the tool takes a `--serializer` option:
-
-| Language   | Values                                     | Default            |
-| ---------- | ------------------------------------------ | ------------------ |
-| C#         | `newtonsoft`, `system-text-json`           | `newtonsoft`       |
-| Kotlin     | `kotlinx`, `jackson`, `moshi`              | `kotlinx`          |
-| Java       | `jackson`, `moshi`                         | `jackson`          |
-| TypeScript | *(none)*                                   |                    |
-
-Each default matches what the corresponding TypedRest port uses out of the box, so most projects never set this.
-
-**The choice has to match your runtime configuration.** The serializers read entirely different attributes, so a DTO annotated for one silently falls back to its member names under the other, changing the wire format without any error. The generated entry endpoint constructor takes care of this by configuring the matching serializer, so you only need to think about it when you [write that constructor yourself](custom-code.md).
-
-**Java cannot use `kotlinx`.** kotlinx.serialization generates its serializers with a Kotlin compiler plugin and cannot handle a class written in Java, so the tool rejects the combination.
+The types for request and response bodies (DTOs) can be generated from the schemas in the document, or you can provide your own, e.g. ones shared with the service or produced by another generator. See [DTOs](dto.md) for what is generated, how schema composition and serializers are handled, and how to bring your own.
 
 ## Overriding the inference
 

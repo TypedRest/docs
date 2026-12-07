@@ -37,7 +37,7 @@ using MyCompany.MyService;
 var client = new MyServiceClient(new Uri("https://example.com/api/"));
 ```
 
-By default the generator also emits interfaces for all endpoints and DTO classes for all schemas in the document, so there is nothing else to write by hand.
+By default the generator also emits interfaces for all endpoints and [DTO classes](dto.md) for all schemas in the document, so there is nothing else to write by hand.
 
 ## Inspecting the generated code
 

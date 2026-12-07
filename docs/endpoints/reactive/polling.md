@@ -121,7 +121,7 @@ States identical to the previous one are skipped, so the stream only delivers ch
 
 .NET and Java/Kotlin compare states with `Equals`/`equals`. Give the entity class value equality (a C# `record`, a Kotlin `data class`, or overridden `equals` in Java); otherwise every poll deserializes a new, unequal object and counts as a change. TypeScript compares the serialized JSON.
 
-This also applies to DTOs from the [code generator](../../code-generation/index.md): generated Kotlin DTOs are `data class`es, but generated C# and Java DTOs are plain classes without value equality. Add `Equals`/`GetHashCode` in a partial class (C#), or poll with a hand-written entity class (Java).
+This also applies to [DTOs from the code generator](../../code-generation/dto.md): generated Kotlin DTOs are `data class`es, but generated C# and Java DTOs are plain classes without value equality. Add `Equals`/`GetHashCode` in a partial class (C#), or poll with a hand-written entity class (Java).
 
 ## Polling interval
 

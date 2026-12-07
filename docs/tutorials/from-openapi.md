@@ -246,7 +246,7 @@ When a document contains `x-typedrest`, the code generator (the `generate` comma
 
     Run `npm install typedrest`. Reactive endpoints are part of the main package.
 
-The [command-line tool](../code-generation/cli.md) page lists all options, including how to pick a different [serializer](../code-generation/index.md#serializers) for the DTOs.
+The [command-line tool](../code-generation/cli.md) page lists all options, including how to pick a different [serializer](../code-generation/dto.md#serializers) for the DTOs.
 
 ## 6. Use the generated client
 

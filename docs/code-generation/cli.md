@@ -61,9 +61,9 @@ dotnet tool install -g typedrest-codegen
 
     The generated code imports from the [`typedrest`](https://www.npmjs.com/package/typedrest) package, so run `npm install typedrest` in the consuming project.
 
-`--file`, `--output` and `--service-name` are required; the language defaults to C#. Everything else (the namespaces, interfaces, DTOs, [serializer](index.md#serializers) and C# language version) is optional, and a few options only apply to one language. See the [full reference](#option-reference) below.
+`--file`, `--output` and `--service-name` are required; the language defaults to C#. Everything else (the namespaces, interfaces, DTOs, [serializer](dto.md#serializers) and C# language version) is optional, and a few options only apply to one language. See the [full reference](#option-reference) below.
 
-Unlike the [source generator](source-generator.md), interfaces and DTOs are opt-in here. Generated endpoints reference the DTO types by name, so without `--generate-dtos` you have to provide those types yourself.
+Unlike the [source generator](source-generator.md), interfaces and DTOs are opt-in here. Generated endpoints reference the DTO types by name, so without `--generate-dtos` you have to [provide those types yourself](dto.md#bringing-your-own-dtos).
 
 `--generate-interfaces` has no effect for TypeScript, which is structurally typed and whose TypedRest endpoints have no interfaces.
 
