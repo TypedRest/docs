@@ -105,7 +105,7 @@ Generated code is overwritten whenever it is regenerated, so do not edit it. Add
 
         public List<Contact> findByName(String name) {
             return getContacts().readAll().stream()
-                .filter(x -> name.equals(x.name))
+                .filter(x -> name.equals(x.getName()))
                 .collect(Collectors.toList());
         }
     }

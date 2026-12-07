@@ -273,18 +273,18 @@ The service name `AddressBook` produces an entry endpoint called `AddressBookCli
     AddressBookClient client = new AddressBookClient(URI.create("https://example.com/api/"));
 
     Contact contact = new Contact();
-    contact.name = "Smith";
+    contact.setName("Smith");
     ContactElementEndpoint smith = client.getContacts().create(contact);
     smith.getNote().set(new Note("Call back on Monday"));
     smith.getPoke().invoke();
 
     // Print every change to the contact as it happens
     smith.getEvents().getObservable().subscribe(
-        x -> System.out.println(x.type + ": " + (x.contact == null ? null : x.contact.name)),
+        x -> System.out.println(x.getType() + ": " + (x.getContact() == null ? null : x.getContact().getName())),
         Throwable::printStackTrace);
     ```
 
-    Generated Java DTOs have public fields; see [Command-line tool](../code-generation/cli.md#generating-a-client) for what else they look like.
+    Generated Java DTOs have getters and setters; see [Command-line tool](../code-generation/cli.md#generating-a-client) for what else they look like.
 
 === "Kotlin"
 
