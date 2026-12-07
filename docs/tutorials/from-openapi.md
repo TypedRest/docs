@@ -128,11 +128,19 @@ components:
 
 ## 2. Install the tool
 
+If you have [Node.js](https://nodejs.org/), install it from npm:
+
+```bash
+npm install -g @typedrest/code-generation
+```
+
+If you have the [.NET SDK](https://dotnet.microsoft.com/download), install the command-line tool as a .NET tool:
+
 ```bash
 dotnet tool install -g typedrest-codegen
 ```
 
-The command-line tool needs the [.NET SDK](https://dotnet.microsoft.com/download) to run, but it can generate clients in every language. C# projects can use the [source generator](../code-generation/source-generator.md) instead, which is introduced in step 5. Install the CLI anyway, since step 3 uses it to inspect the inference.
+C# projects can use the [source generator](../code-generation/source-generator.md) instead, which is introduced in step 5. Install the CLI anyway, since step 3 uses it to inspect the inference.
 
 ## 3. Check what the generator infers
 

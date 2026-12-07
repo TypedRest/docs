@@ -4,11 +4,35 @@ The `typedrest-codegen` tool writes the generated client to disk, as C#, Java, K
 
 ## Installation
 
-Make sure you have the [.NET SDK](https://dotnet.microsoft.com/download) installed and run:
+=== ".NET tool"
 
-```bash
-dotnet tool install -g typedrest-codegen
-```
+    With the [.NET SDK](https://dotnet.microsoft.com/download) installed, run:
+
+    ```bash
+    dotnet tool install -g typedrest-codegen
+    ```
+
+    To pin the version in a repository, install it into a [local tool manifest](https://learn.microsoft.com/dotnet/core/tools/local-tools-how-to-use) instead (`dotnet new tool-manifest`, then `dotnet tool install typedrest-codegen`) and run it as `dotnet typedrest-codegen`.
+
+=== "npm"
+
+    With [Node.js](https://nodejs.org/) installed, run the [`@typedrest/code-generation`](https://www.npmjs.com/package/@typedrest/code-generation) package directly:
+
+    ```bash
+    npx @typedrest/code-generation generate -l typescript -f myapi.yml -o src/myclient/ -s MyService --generate-dtos
+    ```
+
+    or add it to your project as a dev dependency, which puts `typedrest-codegen` on the `PATH` of your npm scripts:
+
+    ```bash
+    npm install --save-dev @typedrest/code-generation
+    ```
+
+    The package contains a self-contained executable, so it does not need .NET.
+
+=== "Executable"
+
+    Download a self-contained executable for Windows, Linux or macOS from the [GitHub releases](https://github.com/TypedRest/CodeGeneration/releases).
 
 ## Generating a client
 
@@ -60,6 +84,8 @@ dotnet tool install -g typedrest-codegen
     ```
 
     The generated code imports from the [`typedrest`](https://www.npmjs.com/package/typedrest) package, so run `npm install typedrest` in the consuming project.
+
+    If you installed the tool as a dev dependency, put the command in a `"generate"` script in your `package.json`.
 
 `--file`, `--output` and `--service-name` are required; the language defaults to C#. Everything else (the namespaces, interfaces, DTOs, [serializer](dto.md#serializers) and C# language version) is optional, and a few options only apply to one language. See the [full reference](#option-reference) below.
 
