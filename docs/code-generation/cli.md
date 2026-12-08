@@ -6,23 +6,44 @@ The `typedrest-codegen` tool writes the generated client to disk, as C#, Java, K
 
 === ".NET tool"
 
-    With the [.NET SDK](https://dotnet.microsoft.com/download) installed, run:
+    With the [.NET SDK](https://dotnet.microsoft.com/download) installed, run the [`typedrest-codegen`](https://www.nuget.org/packages/typedrest-codegen/) package directly:
+
+    ```bash
+    dnx typedrest-codegen generate -f myapi.yml -o myclient/ -s MyService --generate-interfaces --generate-dtos
+    ```
+
+    or install it as a global tool, which puts `typedrest-codegen` on your `PATH`:
 
     ```bash
     dotnet tool install -g typedrest-codegen
     ```
 
-    To pin the version in a repository, install it into a [local tool manifest](https://learn.microsoft.com/dotnet/core/tools/local-tools-how-to-use) instead (`dotnet new tool-manifest`, then `dotnet tool install typedrest-codegen`) and run it as `dotnet typedrest-codegen`.
+    To pin the version in a repository and be able to run it as `dotnet typedrest-codegen`:
+
+    ```bash
+    dotnet new tool-manifest   # if the repository has none yet
+    dotnet tool install typedrest-codegen
+    ```
+
+    After a fresh checkout, run `dotnet tool restore` before using it.
 
 === "npm"
 
-    With [Node.js](https://nodejs.org/) installed, run the [`@typedrest/code-generation`](https://www.npmjs.com/package/@typedrest/code-generation) package directly:
+    With [Node.js](https://nodejs.org/) 18 or later installed, run the [`@typedrest/code-generation`](https://www.npmjs.com/package/@typedrest/code-generation) package directly:
 
     ```bash
     npx @typedrest/code-generation generate -l typescript -f myapi.yml -o src/myclient/ -s MyService --generate-dtos
     ```
 
-    or add it to your project as a dev dependency, which puts `typedrest-codegen` on the `PATH` of your npm scripts:
+    Without a version, `npx` runs the latest release. For reproducible builds outside an npm project (e.g. in a Gradle task), pin one: `npx @typedrest/code-generation@<version> ...`.
+
+    You can also install it globally, which puts `typedrest-codegen` on your `PATH`:
+
+    ```bash
+    npm install -g @typedrest/code-generation
+    ```
+
+    or add it to your project as a dev dependency, which pins the version and puts `typedrest-codegen` on the `PATH` of your npm scripts:
 
     ```bash
     npm install --save-dev @typedrest/code-generation
@@ -32,7 +53,12 @@ The `typedrest-codegen` tool writes the generated client to disk, as C#, Java, K
 
 === "Executable"
 
-    Download a self-contained executable for Windows, Linux or macOS from the [GitHub releases](https://github.com/TypedRest/CodeGeneration/releases).
+    Download a self-contained executable for Windows, Linux or macOS from the [GitHub releases](https://github.com/TypedRest/CodeGeneration/releases). It needs no runtime at all.
+
+The commands on this page call the tool `typedrest-codegen`. Depending on how you got it, that is `dnx typedrest-codegen`, `dotnet typedrest-codegen` or `npx @typedrest/code-generation`.
+
+!!! tip "Using the source generator?"
+    C# projects that use the [source generator](source-generator.md) need the command-line tool only for [inspecting the inferred structure](#inspecting-the-inferred-structure). Run it with `dnx` or `npx` instead of adding it to the repository.
 
 ## Generating a client
 
@@ -111,10 +137,10 @@ Each generated type gets a file of its own. For TypeScript that means one module
 The `pattern` command runs only the inference step and writes the result back into an OpenAPI document as an `x-typedrest` extension:
 
 ```bash
-typedrest-codegen pattern --file myapi.yml --output myapi-annotated.yml
+typedrest-codegen pattern -f myapi.yml -o myapi-annotated.yml
 ```
 
-Without `--output` it overwrites the input file. The spec version and format of the output default to those of the input.
+Without `-o`/`--output` it overwrites the input file. The spec version and format of the output default to those of the input.
 
 This is useful for two things: seeing what the tool inferred before generating any code, and hand-editing the result. When a document already contains an `x-typedrest` extension, `generate` uses it as-is instead of re-running the inference. See [Custom code](custom-code.md).
 

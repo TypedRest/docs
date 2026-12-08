@@ -126,21 +126,11 @@ components:
           $ref: '#/components/schemas/Contact'
 ```
 
-## 2. Install the tool
+## 2. Get the tool
 
-If you have [Node.js](https://nodejs.org/), install it from npm:
+The [command-line tool](../code-generation/cli.md) runs without installing anything. In the commands below, replace `typedrest-codegen` with `npx @typedrest/code-generation` if you have [Node.js](https://nodejs.org/), or with `dnx typedrest-codegen` if you have the [.NET SDK](https://dotnet.microsoft.com/download). Both generate every language. To install it permanently instead, see [Installation](../code-generation/cli.md#installation).
 
-```bash
-npm install -g @typedrest/code-generation
-```
-
-If you have the [.NET SDK](https://dotnet.microsoft.com/download), install the command-line tool as a .NET tool:
-
-```bash
-dotnet tool install -g typedrest-codegen
-```
-
-C# projects can use the [source generator](../code-generation/source-generator.md) instead, which is introduced in step 5. Install the CLI anyway, since step 3 uses it to inspect the inference.
+C# projects can use the [source generator](../code-generation/source-generator.md) instead, which is introduced in step 5. Step 3 still needs the command-line tool once, to inspect the inference.
 
 ## 3. Check what the generator infers
 
