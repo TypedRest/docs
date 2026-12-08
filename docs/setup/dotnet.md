@@ -91,7 +91,7 @@ class MyClient : EntryEndpoint, IMyClient
 }
 ```
 
-Typed clients are registered as transient, and `IHttpClientFactory` recycles the underlying connections periodically so that DNS changes are picked up. Do not keep a client in a singleton for the lifetime of the application, as that bypasses this recycling. If a singleton needs the client, inject `IServiceScopeFactory` or `IHttpClientFactory` and create a client when needed.
+Typed clients are registered as transient, and `IHttpClientFactory` recycles the underlying connections periodically so that DNS changes are picked up. Do not keep a client from `AddTypedRest()` in a singleton for the lifetime of the application, as that bypasses this recycling. If a singleton needs the client, inject `IServiceScopeFactory` or `IHttpClientFactory` and create a client when needed, or register a [long-lived client](#long-lived-clients) instead.
 
 `AddTypedRest()` returns an `IHttpClientBuilder`, so all of the usual HTTP client configuration (timeouts, message handlers, resilience) is available. TypedRest adds these methods on top:
 
@@ -108,6 +108,24 @@ Typed clients are registered as transient, and `IHttpClientFactory` recycles the
 services.AddTypedRest<IMyClient, MyClient>(new Uri("https://example.com/api/"))
     .AddOAuthHandler(options => configuration.GetSection("MyClient:OAuth").Bind(options));
 ```
+
+### Long-lived clients
+
+If you would rather have one client instance for the lifetime of the application, for example because the client is used by other singletons, register a named `HttpClient` that recycles connections on its own, and the client as a singleton:
+
+```csharp
+services.AddHttpClient("MyClient", x => x.BaseAddress = new Uri("https://example.com/api/"))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+    })
+    .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+
+services.AddSingleton<IMyClient>(provider => new MyClient(
+    provider.GetRequiredService<IHttpClientFactory>().CreateClient("MyClient")));
+```
+
+`PooledConnectionLifetime` makes the handler itself close connections after a while, so DNS changes are picked up even though the `HttpClient` lives forever. `SetHandlerLifetime(Timeout.InfiniteTimeSpan)` stops `IHttpClientFactory` from rotating handlers, which would not reach the captured `HttpClient` anyway. The TypedRest methods above, such as `.AddOAuthHandler()`, work on the named client's builder as well.
 
 ## OAuth 2.0
 
