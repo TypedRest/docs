@@ -189,9 +189,11 @@ TypedRest only sends conditional requests if the server cooperates:
 - **Send an `ETag` header** on `GET` responses for the elements you want to protect. Any string that changes whenever the entity changes will do: a version number, a timestamp or a hash of the content.
 - **Check `If-Match`** on `PUT` and `DELETE`. If the header is present and does not match the current ETag, respond with `412 Precondition Failed` and change nothing.
 - **Check `If-None-Match`** on `GET` and respond with `304 Not Modified` if it matches. This is optional; it only saves bandwidth.
-- **Do not send `Cache-Control: no-store`** on those responses. TypedRest for .NET and Java/Kotlin does not keep responses marked like this, so it would have no ETag to send.
+- **Send a `Content-Location` header** with the entity's URI if the response to a `PUT` or `POST` holds the current entity. This is optional; it lets TypedRest reuse the entity instead of downloading it again. Without the header, TypedRest cannot tell the entity from, for example, a status message, and only keeps the ETag.
 
-In .NET and Java/Kotlin, a `Last-Modified` header works as a fallback when there is no `ETag`: TypedRest then sends `If-Unmodified-Since` and `If-Modified-Since` instead. Timestamps have a resolution of one second, so prefer ETags if changes can happen faster than that. TypedRest for TypeScript only supports ETags.
+If a response is marked with `Cache-Control: no-store`, TypedRest only keeps the ETag and not the content. Saving is still protected, but reading always downloads the entity again.
+
+A `Last-Modified` header works as a fallback when there is no `ETag` or only a weak one (`W/"..."`), which cannot be used with `If-Match`: TypedRest then sends `If-Unmodified-Since` and `If-Modified-Since` instead. Timestamps have a resolution of one second, so prefer ETags if changes can happen faster than that. TypedRest for TypeScript only supports ETags.
 
 ## Next steps
 
