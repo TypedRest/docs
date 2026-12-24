@@ -128,6 +128,24 @@ Generated code is overwritten whenever it is regenerated, so do not edit it. Add
     fun MyServiceClient.findByName(name: String) = contacts.readAll().filter { it.name == name }
     ```
 
+=== "Rust"
+
+    Add an `impl` block for any generated type anywhere else in the same crate:
+
+    ```rust
+    impl ContactElementEndpoint {
+        pub async fn rename(&self, name: &str) -> typedrest::Result<Option<Contact>> {
+            self.update(|contact| contact.name = name.into()).await
+        }
+    }
+    ```
+
+    The entry endpoint can be created from an `EntryEndpoint`, so you can use its builder to configure authentication, a custom HTTP client or an error handler:
+
+    ```rust
+    let client: MyServiceClient = EntryEndpoint::builder("https://example.com/").basic_auth("user", "password").build()?.into();
+    ```
+
 === "TypeScript"
 
     Derive from the generated class:
@@ -140,7 +158,7 @@ Generated code is overwritten whenever it is regenerated, so do not edit it. Add
     }
     ```
 
-When you derive from a generated class, use your subclass in place of the generated one. The generated code still creates child endpoints as the generated types, so subclassing is mostly useful for the entry endpoint. Put helpers for child endpoints on your entry endpoint subclass, or use partial classes (C#) or extension functions (Kotlin).
+When you derive from a generated class, use your subclass in place of the generated one. The generated code still creates child endpoints as the generated types, so subclassing is mostly useful for the entry endpoint. Put helpers for child endpoints on your entry endpoint subclass, or use partial classes (C#), extension functions (Kotlin) or `impl` blocks (Rust).
 
 ## 3. Build your own tool
 
@@ -160,6 +178,9 @@ If you need to change how the inference or the code generation itself works, wri
 
 [TypedRest.CodeGeneration.Kotlin](https://www.nuget.org/packages/TypedRest.CodeGeneration.Kotlin/) and [TypedRest.CodeGeneration.Java](https://www.nuget.org/packages/TypedRest.CodeGeneration.Java/)
 : Generate Kotlin and Java source code for [TypedRest for the JVM](https://github.com/TypedRest/TypedRest-Java) clients.
+
+[TypedRest.CodeGeneration.Rust](https://www.nuget.org/packages/TypedRest.CodeGeneration.Rust/)
+: Generates Rust source code for [TypedRest for Rust](https://github.com/TypedRest/TypedRest-Rust) clients.
 
 Implement `IBuilder<TEndpoint>` and add it to a `BuilderRegistry` to change the emitted code, or derive from `NamingStrategy` to change how types and properties are named.
 

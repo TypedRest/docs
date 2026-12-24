@@ -64,6 +64,18 @@ After receiving a HAL response, you can resolve links just like with HTTP Link h
     val userUri = endpoint.linkTemplate("search", mapOf("id" to "456"))
     ```
 
+=== "Rust"
+
+    ```rust
+    endpoint.read().await?;
+
+    // Resolve a single link
+    let orders_uri: Url = endpoint.link("orders").await?;
+
+    // Resolve a templated link
+    let user_uri: Url = endpoint.link_template("search", &[("id", "456")]).await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -121,6 +133,14 @@ Retrieve all links with `GetLinks`:
     }
     ```
 
+=== "Rust"
+
+    ```rust
+    for link in endpoint.links("item") {
+        println!("{}: {}", link.title.unwrap_or_default(), link.uri);
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -163,6 +183,13 @@ HAL links can be marked as [templates](uri-templates.md) with the `templated` pr
 
     ```kotlin
     val findUri = endpoint.linkTemplate("find", mapOf("name" to "John", "email" to "john@example.com"))
+    // Result: /users?name=John&email=john%40example.com
+    ```
+
+=== "Rust"
+
+    ```rust
+    let find_uri = endpoint.link_template("find", &[("name", "John"), ("email", "john@example.com")]).await?;
     // Result: /users?name=John&email=john%40example.com
     ```
 

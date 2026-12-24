@@ -7,7 +7,7 @@ This tutorial uses three of them for different parts of the address book: an imp
 The examples assume entity classes named `ImportJob`, `ContactChange` and `ContactEvent` with the properties the code uses.
 
 !!! note "Packages"
-    For .NET, add the [TypedRest.Reactive](https://www.nuget.org/packages/TypedRest.Reactive/) NuGet package. For Java/Kotlin, add the [typedrest-reactive](https://central.sonatype.com/artifact/net.typedrest/typedrest-reactive) Maven artifact. In TypeScript, reactive endpoints are part of the main `typedrest` package. .NET and Java/Kotlin provide streams as observables, TypeScript as async iterables; see [Reactive endpoints](../endpoints/reactive/index.md).
+    For .NET, add the [TypedRest.Reactive](https://www.nuget.org/packages/TypedRest.Reactive/) NuGet package. For Java/Kotlin, add the [typedrest-reactive](https://central.sonatype.com/artifact/net.typedrest/typedrest-reactive) Maven artifact. In Rust, reactive endpoints are part of the main `typedrest` crate (the `reactive` feature, enabled by default). In TypeScript, reactive endpoints are part of the main `typedrest` package. .NET and Java/Kotlin provide streams as observables, Rust as `Stream`s and TypeScript as async iterables; see [Reactive endpoints](../endpoints/reactive/index.md).
 
 ## Wait for a job to finish: polling
 
@@ -51,6 +51,22 @@ The server needs nothing special for this. A [polling endpoint](../endpoints/rea
 
     job.getObservable()
         .blockingForEach { println("${it.progress}% done") }
+    ```
+
+=== "Rust"
+
+    ```rust
+    use futures_util::TryStreamExt;
+    use std::{pin::pin, time::Duration};
+
+    let mut job = PollingEndpoint::<ImportJob>::new(&client, "./imports/42")
+        .with_end_condition(|x| x.state == "completed");
+    job.set_polling_interval(Duration::from_secs(2));
+
+    let mut stream = pin!(job.stream());
+    while let Some(x) = stream.try_next().await? {
+        println!("{}% done", x.progress);
+    }
     ```
 
 === "TypeScript"
@@ -100,6 +116,18 @@ Say the API keeps a log of every change to the address book at `/contacts/change
     // Start with the last 10 entries, then follow new ones
     val subscription = changes.getObservable(-10)
         .subscribe { println("${it.type}: ${it.contactId}") }
+    ```
+
+=== "Rust"
+
+    ```rust
+    let changes: StreamingCollectionEndpoint<ContactChange> = StreamingCollectionEndpoint::new(&client, "./contacts/changes");
+
+    // Start with the last 10 entries, then follow new ones
+    let mut stream = pin!(changes.stream(StartAt::Tail(10)));
+    while let Some(x) = stream.try_next().await? {
+        println!("{}: {}", x.r#type, x.contact_id);
+    }
     ```
 
 === "TypeScript"
@@ -165,6 +193,17 @@ An [SSE endpoint](../endpoints/reactive/sse.md) deserializes the `data` of each 
         .subscribe { println("${it.type}: ${it.contact?.name}") }
     ```
 
+=== "Rust"
+
+    ```rust
+    let events = SseStreamingEndpoint::<ContactEvent>::new(&client, "./contacts/1337/events");
+
+    let mut stream = pin!(events.stream());
+    while let Some(x) = stream.try_next().await? {
+        println!("{}: {}", x.r#type, x.contact.unwrap_or_default().name);
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -183,7 +222,7 @@ If your server streams entities without the SSE format, for example as newline-d
 
 ## Stopping a stream
 
-In .NET and Java/Kotlin, dispose the subscription; the C# examples above do this with `using` when the variable goes out of scope. In TypeScript, `break` out of the loop. To stop a TypeScript stream from somewhere else, pass an `AbortSignal`; see [Stopping a stream](../endpoints/reactive/index.md#stopping-a-stream).
+In .NET and Java/Kotlin, dispose the subscription; the C# examples above do this with `using` when the variable goes out of scope. In Rust and TypeScript, `break` out of the loop. To stop a TypeScript stream from somewhere else, pass an `AbortSignal`; in Rust, use `take_until()`. See [Stopping a stream](../endpoints/reactive/index.md#stopping-a-stream).
 
 ## Choosing an endpoint
 

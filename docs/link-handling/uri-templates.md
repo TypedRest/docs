@@ -74,6 +74,18 @@ Use the `LinkTemplate` method to resolve a template with variables:
     // Result: http://example.com/search?q=test&limit=10
     ```
 
+=== "Rust"
+
+    ```rust
+    // After receiving a response with the link template
+    let user_uri = endpoint.link_template("user", &[("id", "123")]).await?;
+    // Result: http://example.com/users/123
+
+    // With query parameters
+    let search_uri = endpoint.link_template("search", &[("q", "test"), ("limit", "10")]).await?;
+    // Result: http://example.com/search?q=test&limit=10
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -124,6 +136,26 @@ You can register default link templates that will be used when the server doesn'
             // Set a default template for the "child" relation
             setDefaultLinkTemplate("child", "./{id}")
         }
+    }
+    ```
+
+=== "Rust"
+
+    ```rust
+    struct MyEndpoint(EndpointCore);
+
+    impl MyEndpoint {
+        fn new(referrer: &impl Endpoint, relative_uri: &str) -> Self {
+            let mut core = EndpointCore::new(referrer, relative_uri);
+            // Set a default template for the "child" relation
+            core.set_default_link_template("child", Some("./{id}"));
+            Self(core)
+        }
+    }
+
+    impl Deref for MyEndpoint {
+        type Target = EndpointCore;
+        fn deref(&self) -> &Self::Target { &self.0 }
     }
     ```
 

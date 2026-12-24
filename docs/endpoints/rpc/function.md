@@ -35,6 +35,15 @@ RPC endpoint that takes an entity as input and returns another entity as output 
     val result = calculator.invoke(Calculation(10, 5, "add"))
     ```
 
+=== "Rust"
+
+    ```rust
+    let calculator = FunctionEndpoint::<Calculation, CalculationResult>::new(&client, "calculate");
+
+    // Invoke with input and get output
+    let result: CalculationResult = calculator.invoke(&Calculation { x: 10, y: 5, op: "add".into() }).await?;
+    ```
+
 === "TypeScript"
 
     ```typescript

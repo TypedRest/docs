@@ -86,6 +86,24 @@ Pretty standard stuff, right? The problem is that all this knowledge currently o
     val contact = objectMapper.readValue<Contact>(contactResponse.body())
     ```
 
+=== "Rust"
+
+    ```rust
+    let client = reqwest::Client::new();
+
+    let contacts_response = client.get("http://example.com/contacts").send().await?;
+    let contact_list: Vec<Contact> = contacts_response.json().await?;
+
+    let create_response = client.post("http://example.com/contacts")
+        .json(&Contact { name: "Smith".into(), ..Default::default() })
+        .send().await?;
+    let contact_uri = create_response.headers()["Location"].to_str()?;
+    //let contact_uri = "http://example.com/contacts/1337";
+
+    let contact_response = client.get(contact_uri).send().await?;
+    let contact: Contact = contact_response.json().await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -148,6 +166,20 @@ This is where TypedRest comes in. TypedRest is a set of libraries for consuming 
     val contact = smith.read()
     ```
 
+=== "Rust"
+
+    ```rust
+    let client = EntryEndpoint::new("http://example.com/")?;
+
+    let contacts: CollectionEndpoint<Contact> = CollectionEndpoint::new(&client, "./contacts");
+    let contact_list = contacts.read_all().await?;
+
+    let smith = contacts.create(&Contact { name: "Smith".into(), ..Default::default() }).await?.unwrap();
+    //let smith = contacts.get("1337")?;
+
+    let contact = smith.read().await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -198,6 +230,25 @@ TypedRest uses an object-oriented approach to provide you with building blocks f
     }
     ```
 
+=== "Rust"
+
+    Rust has no inheritance. Wrap the endpoint in a struct and implement `Deref` instead, which makes the methods of the wrapped endpoint available on your own type:
+
+    ```rust
+    struct MyClient(EntryEndpoint);
+
+    impl MyClient {
+        fn contacts(&self) -> CollectionEndpoint<Contact> {
+            CollectionEndpoint::new(self, "./contacts")
+        }
+    }
+
+    impl Deref for MyClient {
+        type Target = EntryEndpoint;
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -237,6 +288,15 @@ The consuming code could look this:
     val contact = smith.read()
     ```
 
+=== "Rust"
+
+    ```rust
+    let client = MyClient(EntryEndpoint::new("http://example.com/")?);
+    let contact_list = client.contacts().read_all().await?;
+    let smith = client.contacts().create(&Contact { name: "Smith".into(), ..Default::default() }).await?.unwrap();
+    let contact = smith.read().await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -256,7 +316,7 @@ TypedRest is all about nomenclature and patterns. An endpoint describes any reso
 
 There are also a number of more specialized endpoint types such as [streaming-capable collections](endpoints/reactive/streaming-collection.md). Each of these endpoint types has one or more corresponding classes in TypedRest. 
 
-The only requirement on the server-side is that at least a part of the underlying pattern is implemented. For example, a collection endpoint class works as long as the server responds with an array of elements when `GET`ting the collection while `GET`ting a child endpoint provides a specific element of the same type. If adding new elements via `POST` is not supported (yet) this will simply result in an exception at runtime when calling `.CreateAsync()`. For more graceful degradation TypedRest also exposes information about "allowed" methods as reported by `OPTIONS`.
+The only requirement on the server-side is that at least a part of the underlying pattern is implemented. For example, a collection endpoint class works as long as the server responds with an array of elements when `GET`ting the collection while `GET`ting a child endpoint provides a specific element of the same type. If adding new elements via `POST` is not supported (yet) this will simply result in an exception (or an `Err` in Rust) at runtime when calling `.CreateAsync()`. For more graceful degradation TypedRest also exposes information about "allowed" methods as reported by `OPTIONS`.
 
 We consider TypedRest's design to be opinionated yet pragmatic. The path of least resistance is to make your API match the patterns implemented in the built-in classes. These usually align with what is widely considered as "best practice". However:
 
@@ -333,6 +393,44 @@ Of course, we don't expect our predefined patterns to cover all possible use cas
     }
     ```
 
+=== "Rust"
+
+    Collections create their element endpoints using the `FromReferrer` trait, so implement it for your own element endpoint:
+
+    ```rust
+    struct MyClient(EntryEndpoint);
+
+    impl MyClient {
+        fn contacts(&self) -> CollectionEndpoint<Contact, ContactEndpoint> {
+            CollectionEndpoint::new(self, "./contacts")
+        }
+    }
+
+    impl Deref for MyClient {
+        type Target = EntryEndpoint;
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    struct ContactEndpoint(ElementEndpoint<Contact>);
+
+    impl ContactEndpoint {
+        fn note(&self) -> ElementEndpoint<Note> {
+            ElementEndpoint::new(self, "./note")
+        }
+    }
+
+    impl Deref for ContactEndpoint {
+        type Target = ElementEndpoint<Contact>;
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl FromReferrer for ContactEndpoint {
+        fn from_referrer(referrer: &impl Endpoint, uri: Url) -> Self {
+            Self(ElementEndpoint::from_referrer(referrer, uri))
+        }
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -376,6 +474,13 @@ The consuming code could look this:
     ```kotlin
     val client = MyClient(URI.create("http://example.com/"))
     client.contacts["1337"].note.set(Note("some note"))
+    ```
+
+=== "Rust"
+
+    ```rust
+    let client = MyClient(EntryEndpoint::new("http://example.com/")?);
+    client.contacts().get("1337")?.note().set(&Note { content: "some note".into() }).await?;
     ```
 
 === "TypeScript"

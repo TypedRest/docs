@@ -236,6 +236,22 @@ When a document contains `x-typedrest`, the code generator (the `generate` comma
 
     Add the `net.typedrest:typedrest` and `net.typedrest:typedrest-reactive` dependencies. The DTOs are annotated for kotlinx.serialization, so you also need the `kotlin("plugin.serialization")` Gradle plugin and an explicit `org.jetbrains.kotlinx:kotlinx-serialization-json` dependency.
 
+=== "Rust"
+
+    ```bash
+    typedrest-codegen generate -l rust -f addressbook.yml -o src/addressbook/ -s AddressBook --generate-dtos
+    ```
+
+    Add the generated module to your crate with `mod addressbook;` and add the dependencies:
+
+    ```bash
+    cargo add typedrest futures-util
+    cargo add serde --features derive
+    cargo add tokio --features macros,rt-multi-thread
+    ```
+
+    Reactive endpoints are part of the main crate. `futures-util` is for consuming their streams.
+
 === "TypeScript"
 
     ```bash
@@ -295,6 +311,27 @@ The service name `AddressBook` produces an entry endpoint called `AddressBookCli
 
     // Print every change to the contact as it happens
     smith.events.getObservable().subscribe { println("${it.type}: ${it.contact?.name}") }
+    ```
+
+=== "Rust"
+
+    ```rust
+    use addressbook::{AddressBookClient, dtos::{Contact, Note}};
+    use futures_util::TryStreamExt;
+    use std::pin::pin;
+
+    let client = AddressBookClient::new("https://example.com/api/")?;
+
+    let smith = client.contacts().create(&Contact { name: "Smith".into(), ..Default::default() }).await?.unwrap();
+    smith.note().set(&Note { content: Some("Call back on Monday".into()) }).await?;
+    smith.poke().invoke().await?;
+
+    // Print every change to the contact as it happens
+    let events = smith.events();
+    let mut stream = pin!(events.stream());
+    while let Some(x) = stream.try_next().await? {
+        println!("{}: {}", x.r#type.unwrap_or_default(), x.contact.unwrap_or_default().name);
+    }
     ```
 
 === "TypeScript"
@@ -373,6 +410,25 @@ Generated code is regenerated, so do not edit it. Add to it instead, as describe
     ```kotlin
     fun AddressBookClient.findByName(name: String) = contacts.readAll().filter { it.name == name }
     ```
+
+=== "Rust"
+
+    Add an `impl` block for the generated type in a file of your own, outside the generated module but in the same crate. This works for every generated endpoint, not just the entry endpoint:
+
+    ```rust
+    impl ContactElementEndpoint {
+        /// Changes the name of the contact, retrying if someone else modified it in the meantime.
+        pub async fn rename(&self, name: &str) -> typedrest::Result<Option<Contact>> {
+            self.update(|contact| contact.name = name.into()).await
+        }
+    }
+    ```
+
+    ```rust
+    client.contacts().get("1337")?.rename("Smith").await?;
+    ```
+
+    `rename()` uses a read-modify-write cycle with ETags; see [Optimistic concurrency](concurrency.md).
 
 === "TypeScript"
 

@@ -1,7 +1,7 @@
 # Command-line tool
 
 !!! note
-    This tutorial is .NET only. [TypedRest.CommandLine](https://www.nuget.org/packages/TypedRest.CommandLine/) has no Java or TypeScript equivalent.
+    This tutorial is .NET only. [TypedRest.CommandLine](https://www.nuget.org/packages/TypedRest.CommandLine/) has no Java, Rust or TypeScript equivalent.
 
 A TypedRest client already describes the structure of an API: which resources exist, how they nest, and what can be done with each. TypedRest.CommandLine uses that to build a command-line interface with very little extra code. Each argument navigates one level deeper into the client, and the last one picks the operation:
 

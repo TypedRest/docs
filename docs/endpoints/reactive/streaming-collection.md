@@ -5,6 +5,7 @@ Endpoint for a collection of entities observable as an append-only stream using 
 !!! note
     For .NET, use the [TypedRest.Reactive](https://www.nuget.org/packages/TypedRest.Reactive/) NuGet package.  
     For Java/Kotlin, use the [typedrest-reactive](https://central.sonatype.com/artifact/net.typedrest/typedrest-reactive) Maven artifact.  
+    For Rust, reactive endpoints are part of the main `typedrest` crate and provide `Stream`s via `stream()` instead of observables.  
     For TypeScript, reactive endpoints are part of the main `typedrest` package and provide `AsyncIterable`s via `stream()` instead of observables.
 
 
@@ -82,6 +83,31 @@ Extends [Collection endpoint](../generic/collection.md)
     val messages = GenericStreamingCollectionEndpointImpl<Message, MessageEndpoint>(client, "messages", ::MessageEndpoint)
     ```
 
+=== "Rust"
+
+    ```rust
+    use futures_util::TryStreamExt;
+    use std::pin::pin;
+
+    let messages: StreamingCollectionEndpoint<Message> = StreamingCollectionEndpoint::new(&client, "messages");
+
+    // Use as regular collection endpoint
+    let all: Vec<Message> = messages.read_all().await?;
+    messages.create(&Message { text: "Hello!".into() }).await?;
+
+    // Consume new messages
+    let mut stream = pin!(messages.stream(StartAt::default()));
+    while let Some(x) = stream.try_next().await? {
+        println!("New message: {}", x.text);
+    }
+    ```
+
+    You can also configure `StreamingCollectionEndpoint` to use a custom type wrapping `ElementEndpoint` for [elements](../generic/element.md).
+
+    ```rust
+    let messages: StreamingCollectionEndpoint<Message, MessageEndpoint> = StreamingCollectionEndpoint::new(&client, "messages");
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -137,6 +163,21 @@ Pass a start index to skip elements you have already seen, which lets a client r
     messages.getObservable(-5)
     ```
 
+=== "Rust"
+
+    Rust uses the `StartAt` enum instead of a signed number:
+
+    ```rust
+    // Start after the first 10 elements
+    messages.stream(StartAt::Index(10));
+
+    // Start with the last 5 elements
+    messages.stream(StartAt::Tail(5));
+
+    // Only new elements
+    messages.stream(StartAt::Tail(0));
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -158,4 +199,4 @@ The endpoint uses the same HTTP range requests as [reading a range](../generic/c
 !!! warning "Leave out the total"
     Use `*` for the total in `Content-Range`, as above. If the server sends a total (`elements 0-9/10`) and the response reaches it, the client takes that as the end of the collection and the stream completes.
 
-The polling interval is 3 seconds by default. Change it with `PollingInterval`/`pollingInterval` (a `TimeSpan` in .NET, a `Duration` in Java/Kotlin, milliseconds in TypeScript). If a response has a `Retry-After` header, the endpoint uses it as the new polling interval.
+The polling interval is 3 seconds by default. Change it with `PollingInterval`/`pollingInterval`/`set_polling_interval()` (a `TimeSpan` in .NET, a `Duration` in Java/Kotlin and Rust, milliseconds in TypeScript). If a response has a `Retry-After` header, the endpoint uses it as the new polling interval.

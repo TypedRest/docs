@@ -35,6 +35,15 @@ RPC endpoint that returns an entity as output when invoked.
     val token = generator.invoke()
     ```
 
+=== "Rust"
+
+    ```rust
+    let generator = ProducerEndpoint::<Token>::new(&client, "generate-token");
+
+    // Invoke and get output
+    let token: Token = generator.invoke().await?;
+    ```
+
 === "TypeScript"
 
     ```typescript

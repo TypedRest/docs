@@ -109,6 +109,26 @@ The tutorials share these entity classes:
     data class Note(val content: String)
     ```
 
+=== "Rust"
+
+    ```rust
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+    pub struct Contact {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub id: Option<String>,
+        pub name: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub email: Option<String>,
+    }
+
+    #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+    pub struct Note {
+        pub content: String,
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -123,4 +143,4 @@ The tutorials share these entity classes:
     }
     ```
 
-The [Sample-DotNet](https://github.com/TypedRest/Sample-DotNet), [Sample-Kotlin](https://github.com/TypedRest/Sample-Kotlin) and [Sample-TypeScript](https://github.com/TypedRest/Sample-TypeScript) projects implement the same API as a working service and client, if you want to run the examples against a real server.
+The [Sample-DotNet](https://github.com/TypedRest/Sample-DotNet), [Sample-Kotlin](https://github.com/TypedRest/Sample-Kotlin), [Sample-Rust](https://github.com/TypedRest/Sample-Rust) and [Sample-TypeScript](https://github.com/TypedRest/Sample-TypeScript) projects implement the same API as a working service and client, if you want to run the examples against a real server.

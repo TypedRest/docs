@@ -2,6 +2,8 @@
 
 TypedRest endpoint classes implement interfaces, making them straightforward to mock with standard testing frameworks. This allows you to test service or business logic that depends on TypedRest endpoints without making any HTTP calls.
 
+Rust is the exception: its endpoints are concrete structs, so the examples below use a mock HTTP server instead.
+
 ## Example service
 
 Consider a service that filters contacts via a TypedRest endpoint:
@@ -42,6 +44,22 @@ Consider a service that filters contacts via a TypedRest endpoint:
     class ContactService(private val contacts: CollectionEndpoint<Contact>) {
         fun getActiveContacts(): List<Contact> =
             contacts.readAll().filter { it.isActive }
+    }
+    ```
+
+=== "Rust"
+
+    ```rust
+    struct ContactService {
+        contacts: CollectionEndpoint<Contact>,
+    }
+
+    impl ContactService {
+        async fn active_contacts(&self) -> Result<Vec<Contact>> {
+            let mut contacts = self.contacts.read_all().await?;
+            contacts.retain(|contact| contact.is_active);
+            Ok(contacts)
+        }
     }
     ```
 
@@ -149,6 +167,34 @@ Consider a service that filters contacts via a TypedRest endpoint:
     | `FunctionEndpoint<TIn, TOut>` | RPC call with input and output |
     | `ProducerEndpoint<T>` | RPC call that returns a result |
 
+=== "Rust"
+
+    TypedRest's endpoints are structs rather than traits in Rust, so there is nothing to substitute. Use a real endpoint with a mock HTTP server instead, such as [wiremock](https://docs.rs/wiremock) (see [Testing endpoints](endpoints.md#verifying-requests) for setup):
+
+    ```rust
+    #[tokio::test]
+    async fn returns_only_active_contacts() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/contacts"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                { "name": "Alice", "is_active": true },
+                { "name": "Bob", "is_active": false }
+            ])))
+            .mount(&server)
+            .await;
+        let client = EntryEndpoint::new(&server.uri()).unwrap();
+
+        let service = ContactService { contacts: CollectionEndpoint::new(&client, "./contacts") };
+        let result = service.active_contacts().await.unwrap();
+
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].name, "Alice");
+    }
+    ```
+
+    If you want to test your logic without any HTTP, define a trait with just the operations it needs, implement it for your client and write a test double for it.
+
 === "TypeScript"
 
     Use [Vitest](https://vitest.dev/)'s `vi.fn()` (or any other mocking library) to create a partial stand-in for the endpoint:
@@ -252,6 +298,26 @@ Real clients are trees of endpoints: an entry endpoint with child endpoints, som
     WelcomeService(client).welcome("1337")
 
     verify(poke).invoke()
+    ```
+
+=== "Rust"
+
+    The mock HTTP server replaces the whole tree at once, so there is no need to mock each level. Use `expect(1)` to verify that the request was sent:
+
+    ```rust
+    #[tokio::test]
+    async fn pokes_new_contact() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/contacts/1337/poke"))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = MyClient::new(&server.uri()).unwrap();
+
+        WelcomeService::new(client).welcome("1337").await.unwrap();
+    }
     ```
 
 === "TypeScript"

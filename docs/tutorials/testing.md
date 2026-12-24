@@ -101,6 +101,33 @@ What is specific to your client is its structure: does `Contacts["1337"].Poke` r
     }
     ```
 
+=== "Rust"
+
+    With [wiremock](https://docs.rs/wiremock), point the client at the mock server's URI. The test fails if the request was not sent exactly once:
+
+    ```rust
+    use wiremock::{Mock, MockServer, ResponseTemplate, matchers::{header, method, path}};
+
+    async fn setup() -> (MockServer, AddressBookClient) {
+        let server = MockServer::start().await;
+        let client = AddressBookClient::new(&server.uri()).unwrap();
+        (server, client)
+    }
+
+    #[tokio::test]
+    async fn pokes_contact() {
+        let (server, client) = setup().await;
+        Mock::given(method("POST"))
+            .and(path("/contacts/1337/poke"))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        client.contacts().get("1337").unwrap().poke().invoke().await.unwrap();
+    }
+    ```
+
 === "TypeScript"
 
     With [vitest-fetch-mock](https://github.com/IanVS/vitest-fetch-mock) set up as the global `fetchMock`, queue a response and check the request it was used for:
@@ -195,6 +222,40 @@ A mock server can also [produce errors](../testing/endpoints.md#testing-error-re
     }
     ```
 
+=== "Rust"
+
+    ```rust
+    use serde_json::json;
+    use typedrest::Error;
+
+    #[tokio::test]
+    async fn reports_conflict() {
+        let (server, client) = setup().await;
+        Mock::given(method("GET"))
+            .and(path("/contacts/1337"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({ "id": "1337", "name": "Smith" }))
+                    .insert_header("ETag", "\"v7\""),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/contacts/1337"))
+            .and(header("If-Match", "\"v7\""))
+            .respond_with(ResponseTemplate::new(412))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let contact = client.contacts().get("1337").unwrap();
+        let entity = contact.read().await.unwrap();
+        let result = contact.set(&entity).await;
+
+        assert!(matches!(result, Err(Error::Concurrency(_))));
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -217,7 +278,7 @@ A mock server can also [produce errors](../testing/endpoints.md#testing-error-re
 
 ## Test code that uses the client
 
-When testing your own logic, the HTTP requests are a distraction. Replace the client with a [mock](../testing/mocking.md) instead and check that your code calls the right endpoint. Take this service, which pokes a new team member:
+When testing your own logic, the HTTP requests are a distraction. Replace the client with a [mock](../testing/mocking.md) instead (except in Rust) and check that your code calls the right endpoint. Take this service, which pokes a new team member:
 
 === "C#"
 
@@ -251,6 +312,24 @@ When testing your own logic, the HTTP requests are a distraction. Replace the cl
     class TeamService(private val addressBook: AddressBookClient) {
         fun welcome(contactId: String) {
             addressBook.contacts[contactId].poke.invoke()
+        }
+    }
+    ```
+
+=== "Rust"
+
+    ```rust
+    pub struct TeamService {
+        address_book: AddressBookClient,
+    }
+
+    impl TeamService {
+        pub fn new(address_book: AddressBookClient) -> Self {
+            Self { address_book }
+        }
+
+        pub async fn welcome(&self, contact_id: &str) -> typedrest::Result<()> {
+            self.address_book.contacts().get(contact_id)?.poke().invoke().await
         }
     }
     ```
@@ -348,6 +427,25 @@ The test should check that `welcome` pokes the right contact, without any HTTP i
     }
     ```
 
+=== "Rust"
+
+    Rust endpoints are structs without traits to mock, so keep using the mock HTTP server for this (see [Mocking endpoints](../testing/mocking.md) for an alternative):
+
+    ```rust
+    #[tokio::test]
+    async fn pokes_new_team_member() {
+        let (server, client) = setup().await;
+        Mock::given(method("POST"))
+            .and(path("/contacts/1337/poke"))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        TeamService::new(client).welcome("1337").await.unwrap();
+    }
+    ```
+
 === "TypeScript"
 
     Any object with the members your code uses can stand in for the client:
@@ -369,7 +467,7 @@ The test should check that `welcome` pokes the right contact, without any HTTP i
 
 If you write the service as well as the client, test the two together: run the service inside the test process, replace its own dependencies such as its database with mocks, and point the `AddressBookClient` at it. This catches a route that differs between client and service, a status code the client does not expect, or a property the two serialize differently.
 
-[Integration testing](../testing/integration.md) shows how to host the service with `WebApplicationFactory` in ASP.NET Core or `@SpringBootTest` in Spring Boot, or how to start an Express app on a random port in a Vitest fixture. [Sample-DotNet](https://github.com/TypedRest/Sample-DotNet), [Sample-Kotlin](https://github.com/TypedRest/Sample-Kotlin) and [Sample-TypeScript](https://github.com/TypedRest/Sample-TypeScript) all have complete sets of tests like this for the address book API.
+[Integration testing](../testing/integration.md) shows how to host the service with `WebApplicationFactory` in ASP.NET Core or `@SpringBootTest` in Spring Boot, or how to start an axum or Express app on a random port. [Sample-DotNet](https://github.com/TypedRest/Sample-DotNet), [Sample-Kotlin](https://github.com/TypedRest/Sample-Kotlin), [Sample-Rust](https://github.com/TypedRest/Sample-Rust) and [Sample-TypeScript](https://github.com/TypedRest/Sample-TypeScript) all have complete sets of tests like this for the address book API.
 
 ## Next steps
 

@@ -50,6 +50,25 @@ Pass a username and password when creating the entry endpoint:
 
     You can also put the credentials in the URI, as in `https://alice:secret@example.com/api/`. They are read from the URI and sent as a Basic `Authorization` header.
 
+=== "Rust"
+
+    The builder of the entry endpoint takes the credentials. Implement `From<EntryEndpoint>` for your client, so you can create it from any entry endpoint you configured that way:
+
+    ```rust
+    impl From<EntryEndpoint> for AddressBookClient {
+        fn from(entry: EntryEndpoint) -> Self {
+            Self(entry)
+        }
+    }
+
+    let client: AddressBookClient = EntryEndpoint::builder("https://example.com/api/")
+        .basic_auth("alice", "secret")
+        .build()?
+        .into();
+    ```
+
+    You can also put the credentials in the URI, as in `https://alice:secret@example.com/api/`. They are read from the URI and sent as a Basic `Authorization` header.
+
 === "TypeScript"
 
     ```typescript
@@ -81,6 +100,16 @@ The server may provide [links](../link-handling/index.md) that point to other ho
     ```kotlin
     val httpClient = OkHttpClient().withBasicAuth(HttpCredentials("alice", "secret"))
     val client = EntryEndpoint(URI.create("https://example.com/api/"), httpClient)
+    ```
+
+=== "Rust"
+
+    ```rust
+    let client: AddressBookClient = EntryEndpoint::builder("https://example.com/api/")
+        .basic_auth("alice", "secret")
+        .credentials_for_all_hosts()
+        .build()?
+        .into();
     ```
 
 === "TypeScript"
@@ -144,6 +173,25 @@ Many APIs take a fixed key or token in a header. Add the header to the HTTP clie
         }
         .build()
     val client = AddressBookClient(URI.create("https://example.com/api/"), httpClient)
+    ```
+
+=== "Rust"
+
+    TypedRest for Rust uses [reqwest](https://docs.rs/reqwest) and re-exports it as `typedrest::reqwest`. Pass a `reqwest::Client` with default headers to the builder:
+
+    ```rust
+    use typedrest::reqwest::{self, header::{AUTHORIZATION, HeaderMap, HeaderValue}};
+
+    let mut headers = HeaderMap::new();
+    headers.insert(AUTHORIZATION, HeaderValue::from_str(&format!("Bearer {token}"))?);
+
+    // or, for a custom header:
+    headers.insert("X-Api-Key", HeaderValue::from_str(api_key)?);
+
+    let client: AddressBookClient = EntryEndpoint::builder("https://example.com/api/")
+        .http_client(reqwest::Client::builder().default_headers(headers).build()?)
+        .build()?
+        .into();
     ```
 
 === "TypeScript"
@@ -280,6 +328,73 @@ Tokens from an OAuth 2.0 identity server expire, so a fixed header is not enough
 
     `requestTokenFromIdentityServer()` stands for whatever obtains a token in your setup, such as a call to your identity server's token endpoint or an OAuth library like [Nimbus](https://connect2id.com/products/nimbus-oauth-openid-connect-sdk).
 
+=== "Rust"
+
+    Implement the `HttpClient` trait to add the token to each request and refresh it on a `401 Unauthorized`. The implementation passes requests on to an inner client:
+
+    ```rust
+    use std::time::{Duration, Instant};
+    use tokio::sync::Mutex;
+    use typedrest::{
+        BoxError, HttpClient, StatusCode,
+        http::BoxFuture,
+        reqwest::{self, Request, Response, header::{AUTHORIZATION, HeaderValue}},
+    };
+
+    struct AccessToken {
+        value: String,
+        expires_at: Instant,
+    }
+
+    struct OAuthHttpClient<C> {
+        inner: C,
+        token: Mutex<Option<AccessToken>>,
+    }
+
+    impl<C: HttpClient> OAuthHttpClient<C> {
+        fn new(inner: C) -> Self {
+            Self { inner, token: Mutex::new(None) }
+        }
+
+        async fn bearer(&self, refresh: bool) -> Result<HeaderValue, BoxError> {
+            let mut token = self.token.lock().await;
+            let current = token.take().filter(|x| !refresh && Instant::now() + Duration::from_secs(60) < x.expires_at);
+            let current = match current {
+                Some(current) => current,
+                None => request_token_from_identity_server().await?,
+            };
+            let header = HeaderValue::from_str(&format!("Bearer {}", current.value))?;
+            *token = Some(current);
+            Ok(header)
+        }
+    }
+
+    impl<C: HttpClient> HttpClient for OAuthHttpClient<C> {
+        fn execute(&self, mut request: Request) -> BoxFuture<'_, Result<Response, BoxError>> {
+            Box::pin(async move {
+                let retry = request.try_clone(); // None if the body can only be read once
+                request.headers_mut().insert(AUTHORIZATION, self.bearer(false).await?);
+                let response = self.inner.execute(request).await?;
+
+                match retry {
+                    Some(mut request) if response.status() == StatusCode::UNAUTHORIZED => {
+                        request.headers_mut().insert(AUTHORIZATION, self.bearer(true).await?);
+                        self.inner.execute(request).await
+                    }
+                    _ => Ok(response),
+                }
+            })
+        }
+    }
+
+    let client: AddressBookClient = EntryEndpoint::builder("https://example.com/api/")
+        .http_client(OAuthHttpClient::new(reqwest::Client::new()))
+        .build()?
+        .into();
+    ```
+
+    `request_token_from_identity_server()` stands for whatever obtains a token in your setup, such as a call to your identity server's token endpoint or an OAuth library like [oauth2](https://docs.rs/oauth2).
+
 === "TypeScript"
 
     Derive from `DelegatingHttpClient` to add the token to each request and refresh it on a `401 Unauthorized`. `DelegatingHttpClient` passes requests and default headers on to an inner client, a `FetchHttpClient` unless you pass another one:
@@ -326,16 +441,16 @@ Tokens from an OAuth 2.0 identity server expire, so a fixed header is not enough
     `requestTokenFromIdentityServer()` stands for whatever obtains a token in your setup. In a browser, that is usually the library handling the user's login, such as [oidc-client-ts](https://github.com/authts/oidc-client-ts).
 
 !!! warning "Retrying requests with streamed bodies"
-    The retry after a `401` sends the request body a second time. That is fine for the serialized entities TypedRest sends, but a body that can only be read once, such as a stream passed to an [upload endpoint](../endpoints/raw/upload.md), cannot be replayed. The .NET `OAuthHandler` skips the retry for such requests; do the same if your own implementation handles uploads.
+    The retry after a `401` sends the request body a second time. That is fine for the serialized entities TypedRest sends, but a body that can only be read once, such as a stream passed to an [upload endpoint](../endpoints/raw/upload.md), cannot be replayed. The .NET `OAuthHandler` and the Rust example above skip the retry for such requests; do the same if your own implementation handles uploads.
 
 ## Handling authentication errors
 
-When the server rejects the credentials or the caller lacks permissions, TypedRest throws an exception you can catch:
+When the server rejects the credentials or the caller lacks permissions, TypedRest throws an exception you can catch, or returns an error you can match in Rust:
 
-| Status               | Meaning                       | .NET                          | Java/Kotlin               | TypeScript            |
-| -------------------- | ----------------------------- | ----------------------------- | ------------------------- | --------------------- |
-| **401 Unauthorized** | missing or invalid credentials | `AuthenticationException`     | `AuthenticationException` | `AuthenticationError` |
-| **403 Forbidden**    | valid credentials, no permission | `UnauthorizedAccessException` | `AuthorizationException`  | `AuthorizationError`  |
+| Status               | Meaning                       | .NET                          | Java/Kotlin               | Rust                    | TypeScript            |
+| -------------------- | ----------------------------- | ----------------------------- | ------------------------- | ----------------------- | --------------------- |
+| **401 Unauthorized** | missing or invalid credentials | `AuthenticationException`     | `AuthenticationException` | `Error::Authentication` | `AuthenticationError` |
+| **403 Forbidden**    | valid credentials, no permission | `UnauthorizedAccessException` | `AuthorizationException`  | `Error::Authorization`  | `AuthorizationError`  |
 
 === "C#"
 
@@ -378,6 +493,20 @@ When the server rejects the credentials or the caller lacks permissions, TypedRe
     }
     ```
 
+=== "Rust"
+
+    ```rust
+    use typedrest::Error;
+
+    match client.contacts().get("1337")?.delete().await {
+        Err(Error::Authentication(_)) => {
+            // Ask the user to log in again
+        }
+        Err(Error::Authorization(_)) => println!("You are not allowed to delete contacts."),
+        result => result?,
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -396,7 +525,7 @@ When the server rejects the credentials or the caller lacks permissions, TypedRe
     }
     ```
 
-Instead of handling `403` after the fact, you can often ask first. Endpoints record the [`Allow` header](../endpoints/index.md#allowed-methods) of each response, so after reading a contact you can check on the same endpoint object whether deleting is allowed (`DeleteAllowed` in .NET, `isDeleteAllowed` in Java/Kotlin, `deleteAllowed` in TypeScript) and hide the delete button if it is not.
+Instead of handling `403` after the fact, you can often ask first. Endpoints record the [`Allow` header](../endpoints/index.md#allowed-methods) of each response, so after reading a contact you can check on the same endpoint object whether deleting is allowed (`DeleteAllowed` in .NET, `isDeleteAllowed` in Java/Kotlin, `is_delete_allowed()` in Rust, `deleteAllowed` in TypeScript) and hide the delete button if it is not.
 
 ## Next steps
 

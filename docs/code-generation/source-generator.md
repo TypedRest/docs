@@ -2,7 +2,7 @@
 
 The source generator builds the client while your project compiles. The generated code never touches your source tree; it exists only in the compilation.
 
-It runs inside the C# compiler and therefore only generates C# clients. Use the [command-line tool](cli.md) for Java, Kotlin and TypeScript.
+It runs inside the C# compiler and therefore only generates C# clients. Use the [command-line tool](cli.md) for Java, Kotlin, Rust and TypeScript.
 
 ## Getting started
 

@@ -81,6 +81,42 @@ A few lines are enough to describe an API with a collection of contacts plus a "
     }
     ```
 
+=== "Rust"
+
+    ```rust
+    struct MyClient(EntryEndpoint);
+
+    impl MyClient {
+        fn contacts(&self) -> CollectionEndpoint<Contact, ContactEndpoint> {
+            CollectionEndpoint::new(self, "./contacts")
+        }
+    }
+
+    impl Deref for MyClient {
+        type Target = EntryEndpoint;
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    struct ContactEndpoint(ElementEndpoint<Contact>);
+
+    impl ContactEndpoint {
+        fn note(&self) -> ElementEndpoint<Note> {
+            ElementEndpoint::new(self, "./note")
+        }
+    }
+
+    impl Deref for ContactEndpoint {
+        type Target = ElementEndpoint<Contact>;
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl FromReferrer for ContactEndpoint {
+        fn from_referrer(referrer: &impl Endpoint, uri: Url) -> Self {
+            Self(ElementEndpoint::from_referrer(referrer, uri))
+        }
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -180,6 +216,31 @@ Navigate the API like an object model, with code completion guiding the way:
 
     // DELETE /contacts/1337
     smith.delete()
+    ```
+
+=== "Rust"
+
+    ```rust
+    let client = MyClient(EntryEndpoint::new("http://example.com/")?);
+
+    // GET /contacts
+    let contact_list: Vec<Contact> = client.contacts().read_all().await?;
+
+    // POST /contacts -> Location: /contacts/1337
+    let smith: ContactEndpoint = client.contacts().create(&Contact { name: "Smith".into(), ..Default::default() }).await?.unwrap();
+    //let smith: ContactEndpoint = client.contacts().get("1337")?;
+
+    // GET /contacts/1337
+    let contact: Contact = smith.read().await?;
+
+    // PUT /contacts/1337/note
+    smith.note().set(&Note { content: "some note".into() }).await?;
+
+    // GET /contacts/1337/note
+    let note: Note = smith.note().read().await?;
+
+    // DELETE /contacts/1337
+    smith.delete().await?;
     ```
 
 === "TypeScript"

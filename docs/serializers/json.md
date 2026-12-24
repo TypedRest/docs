@@ -169,6 +169,30 @@ JSON is the default serialization format in TypedRest.
     )
     ```
 
+=== "Rust"
+
+    **serde_json (Default)**
+
+    The default serializer uses [serde_json](https://docs.rs/serde_json). Derive [serde](https://serde.rs/)'s traits for entity types:
+
+    ```rust
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Contact {
+        first_name: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        email: Option<String>,
+    }
+    ```
+
+    ```rust
+    let endpoint = EntryEndpoint::new("http://example.com/")?; // Uses JsonSerializer by default
+    ```
+
+    The serializer has no settings of its own. Use [serde attributes](https://serde.rs/attributes.html) to control the format, as above: `rename_all` for camel-case property naming and `skip_serializing_if` to leave out missing values.
+
 === "TypeScript"
 
     **Native JSON (Default)**

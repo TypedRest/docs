@@ -20,6 +20,12 @@ This tutorial builds a client for the [example address book API](index.md#the-ex
     client.contacts["1337"].note.set(Note("Call back on Monday"))
     ```
 
+=== "Rust"
+
+    ```rust
+    client.contacts().get("1337")?.note().set(&Note { content: "Call back on Monday".into() }).await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -93,6 +99,27 @@ Every client starts with an [entry endpoint](../endpoints/entry.md) for the API'
 
     Without a `Location` header, TypedRest finds the ID in the response body by calling the entity's `getId()` method, which Kotlin generates for the `id` property.
 
+=== "Rust"
+
+    ```rust
+    use typedrest::{CollectionEndpoint, EntryEndpoint};
+
+    let client = EntryEndpoint::new("https://example.com/api/")?;
+    let contacts = CollectionEndpoint::<Contact>::new(&client, "./contacts")
+        .with_id(|contact| contact.id.clone().unwrap_or_default());
+
+    // GET /api/contacts
+    let all = contacts.read_all().await?;
+
+    // POST /api/contacts
+    let smith = contacts.create(&Contact { name: "Smith".into(), ..Default::default() }).await?;
+
+    // GET /api/contacts/{id}, using the URI from the Location header
+    let contact = smith.unwrap().read().await?;
+    ```
+
+    Without a `Location` header, TypedRest finds the ID in the response body using the function passed to `with_id()`. You can leave this out if your server always sends the header.
+
 === "TypeScript"
 
     ```typescript
@@ -111,14 +138,14 @@ Every client starts with an [entry endpoint](../endpoints/entry.md) for the API'
 
     Without a `Location` header, TypedRest finds the ID in the response body by reading the entity's `id` property.
 
-Creating an element returns an endpoint for it rather than the entity. TypedRest takes the new element's URI from the `Location` header, or from the ID in the response body if there is no such header. If the server sends neither, it returns `null`/`undefined`, which is why the C#, Kotlin and TypeScript code above needs `!` or `!!`.
+Creating an element returns an endpoint for it rather than the entity. TypedRest takes the new element's URI from the `Location` header, or from the ID in the response body if there is no such header. If the server sends neither, it returns `null`/`undefined`/`None`, which is why the C#, Kotlin and TypeScript code above needs `!` or `!!` and the Rust code needs `unwrap()`.
 
 !!! tip "The `./` prefix"
     `./contacts` resolves to `https://example.com/api/contacts`. Without the `./`, URI resolution would replace the last segment of the parent URI if it lacked a trailing slash. Prefixing relative URIs with `./` makes child URIs predictable. See [Relative URIs](../link-handling/relative-uris.md).
 
 ## 3. Wrap it in a client class
 
-Creating endpoints inline works, but every caller would need to know the URL structure. Instead, derive from the entry endpoint and expose child endpoints as properties:
+Creating endpoints inline works, but every caller would need to know the URL structure. Instead, derive from the entry endpoint and expose child endpoints as properties (or methods in Java and Rust):
 
 === "C#"
 
@@ -149,6 +176,35 @@ Creating endpoints inline works, but every caller would need to know the URL str
     class AddressBookClient(uri: URI) : EntryEndpoint(uri) {
         val contacts: CollectionEndpoint<Contact>
             get() = CollectionEndpointImpl<Contact>(this, "./contacts")
+    }
+    ```
+
+=== "Rust"
+
+    Rust has no inheritance, so wrap the entry endpoint in a struct of your own. Implementing `Deref` makes the methods of the entry endpoint available on it and lets you pass `self` as the parent of other endpoints. Child endpoints are methods:
+
+    ```rust
+    use std::ops::Deref;
+    use typedrest::{CollectionEndpoint, EntryEndpoint, Result};
+
+    pub struct AddressBookClient(EntryEndpoint);
+
+    impl AddressBookClient {
+        pub fn new(uri: &str) -> Result<Self> {
+            Ok(Self(EntryEndpoint::new(uri)?))
+        }
+
+        pub fn contacts(&self) -> CollectionEndpoint<Contact> {
+            CollectionEndpoint::new(self, "./contacts")
+        }
+    }
+
+    impl Deref for AddressBookClient {
+        type Target = EntryEndpoint;
+
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
     }
     ```
 
@@ -235,6 +291,61 @@ A contact has a note and a poke action, but `CollectionEndpoint<Contact>` hands 
             get() = GenericCollectionEndpointImpl<Contact, ContactEndpoint>(this, "./contacts", ::ContactEndpoint)
     }
     ```
+
+=== "Rust"
+
+    ```rust
+    use std::ops::Deref;
+    use typedrest::{ActionEndpoint, CollectionEndpoint, ElementEndpoint, Endpoint, EntryEndpoint, FromReferrer, Result, Url};
+
+    pub struct ContactEndpoint(ElementEndpoint<Contact>);
+
+    impl ContactEndpoint {
+        pub fn note(&self) -> ElementEndpoint<Note> {
+            ElementEndpoint::new(self, "./note")
+        }
+
+        pub fn poke(&self) -> ActionEndpoint {
+            ActionEndpoint::new(self, "./poke")
+        }
+    }
+
+    impl Deref for ContactEndpoint {
+        type Target = ElementEndpoint<Contact>;
+
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
+    }
+
+    impl FromReferrer for ContactEndpoint {
+        fn from_referrer(referrer: &impl Endpoint, uri: Url) -> Self {
+            Self(ElementEndpoint::from_referrer(referrer, uri))
+        }
+    }
+
+    pub struct AddressBookClient(EntryEndpoint);
+
+    impl AddressBookClient {
+        pub fn new(uri: &str) -> Result<Self> {
+            Ok(Self(EntryEndpoint::new(uri)?))
+        }
+
+        pub fn contacts(&self) -> CollectionEndpoint<Contact, ContactEndpoint> {
+            CollectionEndpoint::new(self, "./contacts")
+        }
+    }
+
+    impl Deref for AddressBookClient {
+        type Target = EntryEndpoint;
+
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
+    }
+    ```
+
+    The collection creates element endpoints using the `FromReferrer` trait, so implement it for every endpoint type you use as an element.
 
 === "TypeScript"
 
@@ -329,6 +440,29 @@ The client now covers the whole API:
     smith.delete()
     ```
 
+=== "Rust"
+
+    ```rust
+    let client = AddressBookClient::new("https://example.com/api/")?;
+
+    // POST /api/contacts -> Location: /api/contacts/1337
+    let smith = client.contacts().create(&Contact { name: "Smith".into(), ..Default::default() }).await?.unwrap();
+
+    // PUT /api/contacts/1337/note
+    smith.note().set(&Note { content: "Call back on Monday".into() }).await?;
+
+    // POST /api/contacts/1337/poke
+    smith.poke().invoke().await?;
+
+    // Address an existing contact by ID
+    let note = client.contacts().get("1337")?.note().read().await?;
+
+    // DELETE /api/contacts/1337
+    smith.delete().await?;
+    ```
+
+    `get()` returns a `Result` because some IDs, such as an empty string, cannot address an element.
+
 === "TypeScript"
 
     ```typescript
@@ -354,7 +488,7 @@ Addressing a contact by its ID does not send a request. Building endpoints is pu
 
 ## 6. Handle errors
 
-When the server responds with an error status, TypedRest throws an exception (or rejects the promise) of a type that matches the status code. A missing contact, for example:
+When the server responds with an error status, TypedRest throws an exception (or rejects the promise) of a type that matches the status code. In Rust, it returns the matching variant of the `Error` enum. A missing contact, for example:
 
 === "C#"
 
@@ -386,6 +520,18 @@ When the server responds with an error status, TypedRest throws an exception (or
         val contact = client.contacts["999"].read()
     } catch (ex: NotFoundException) {
         println("No such contact")
+    }
+    ```
+
+=== "Rust"
+
+    ```rust
+    use typedrest::Error;
+
+    match client.contacts().get("999")?.read().await {
+        Ok(contact) => println!("Found {}", contact.name),
+        Err(Error::NotFound(_)) => println!("No such contact"),
+        Err(error) => return Err(error.into()),
     }
     ```
 

@@ -141,6 +141,62 @@ Extends [Indexer endpoint](indexer.md)
     val contact: ContactEndpoint = contacts["123"]
     ```
 
+=== "Rust"
+
+    ```rust
+    let contacts: CollectionEndpoint<Contact> = CollectionEndpoint::new(&client, "contacts");
+
+    // Read all entities in the collection
+    let all_contacts: Vec<Contact> = contacts.read_all().await?;
+
+    // Read a range of entities
+    let some_contacts: PartialResponse<Contact> = contacts.read_range(0..=49).await?;
+
+    // Create a new entity
+    let new_contact: Option<ElementEndpoint<Contact>> = contacts.create(&Contact { name: "John Doe".into(), ..Default::default() }).await?;
+
+    // Get an element by ID
+    let contact: ElementEndpoint<Contact> = contacts.get("123")?;
+
+    // Update multiple entities
+    contacts.create_all(&[
+        Contact { name: "Alice".into(), ..Default::default() },
+        Contact { name: "Bob".into(), ..Default::default() },
+    ]).await?;
+
+    // Replace entire collection
+    contacts.set_all(&[
+        Contact { name: "Charlie".into(), ..Default::default() },
+        Contact { name: "Diana".into(), ..Default::default() },
+    ]).await?;
+    ```
+
+    `get()` sends no request, but returns an error for IDs that cannot address an element, such as an empty string.
+
+    You can also configure `CollectionEndpoint` to use a custom type wrapping `ElementEndpoint` for [elements](element.md). The type has to implement `Deref` and `FromReferrer` (see [Custom endpoints](../../setup/rust.md#custom-endpoints)).
+
+    ```rust
+    let contacts: CollectionEndpoint<Contact, ContactEndpoint> = CollectionEndpoint::new(&client, "contacts");
+
+    // Create a new entity
+    let new_contact: Option<ContactEndpoint> = contacts.create(&Contact { name: "John Doe".into(), ..Default::default() }).await?;
+
+    // Get an element by ID
+    let contact: ContactEndpoint = contacts.get("123")?;
+    ```
+
+    Use `with_id()` to specify how to determine the ID of an entity. Then you can get the endpoint for an entity, and `create()` can find the new element even if the server sends no `Location` header:
+
+    ```rust
+    let contacts = CollectionEndpoint::<Contact, ContactEndpoint>::new(&client, "contacts")
+        .with_id(|contact| contact.id.clone().unwrap_or_default());
+
+    // Get the element for an entity
+    for entity in contacts.read_all().await? {
+        let contact: ContactEndpoint = contacts.get_for(&entity)?;
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript

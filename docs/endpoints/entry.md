@@ -36,6 +36,18 @@ The constructor of the entry endpoint requires you to specify the APIs root URL.
     val contacts = CollectionEndpointImpl<Contact>(client, "contacts")
     ```
 
+=== "Rust"
+
+    ```rust
+    // Create an entry endpoint
+    let client = EntryEndpoint::new("http://example.com/api/")?;
+
+    // Create child endpoint
+    let contacts: CollectionEndpoint<Contact> = CollectionEndpoint::new(&client, "contacts");
+    ```
+
+    To set any of the optional parameters, use `EntryEndpoint::builder()` instead of `EntryEndpoint::new()`.
+
 === "TypeScript"
 
     ```typescript
@@ -95,6 +107,27 @@ Every endpoint sends its requests through the HTTP client of the entry endpoint 
 
     If you use [streaming or SSE endpoints](reactive/index.md), avoid `callTimeout()`: it limits the entire call, including reading the response body, so it cuts off long-lived streams. `readTimeout()` (10 seconds by default) limits the time between two reads, so a stream that stays silent for longer is cut off as well.
 
+=== "Rust"
+
+    TypedRest for Rust uses [reqwest](https://docs.rs/reqwest) and re-exports it as `typedrest::reqwest`. Pass a configured `reqwest::Client` to the builder:
+
+    ```rust
+    use typedrest::reqwest::{self, header::{HeaderMap, HeaderValue}};
+
+    let mut headers = HeaderMap::new();
+    headers.insert("X-Api-Key", HeaderValue::from_str(api_key)?);
+
+    let http_client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(30))
+        .default_headers(headers)
+        .build()?;
+    let client = EntryEndpoint::builder("http://example.com/api/").http_client(http_client).build()?;
+    ```
+
+    reqwest has no timeouts by default. If you use [streaming or SSE endpoints](reactive/index.md), avoid `timeout()`: it limits the entire call, including reading the response body, so it cuts off long-lived streams. `read_timeout()` limits the time between two reads instead.
+
+    To change how requests are sent, pass your own implementation of the `HttpClient` trait. With the `middleware` feature, you can also pass a `ClientWithMiddleware` from [reqwest-middleware](https://docs.rs/reqwest-middleware).
+
 === "TypeScript"
 
     Set default headers on the entry endpoint's `httpClient`:
@@ -132,6 +165,12 @@ Since all requests go through the entry endpoint's HTTP client, authentication i
     val client = EntryEndpoint(URI.create("https://example.com/api/"), HttpCredentials("alice", "secret"))
     ```
 
+=== "Rust"
+
+    ```rust
+    let client = EntryEndpoint::builder("https://example.com/api/").basic_auth("alice", "secret").build()?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -159,8 +198,12 @@ Tokens from an OAuth 2.0 identity server expire, so the client has to request th
 
     Add the token with an OkHttp interceptor; the [Authentication](../tutorials/authentication.md#oauth-20-tokens-that-expire) tutorial shows the details.
 
+=== "Rust"
+
+    Add the token with your own implementation of the `HttpClient` trait; the [Authentication](../tutorials/authentication.md#oauth-20-tokens-that-expire) tutorial shows the details.
+
 === "TypeScript"
 
     Add the token with an `HttpClient` derived from `DelegatingHttpClient`; the [Authentication](../tutorials/authentication.md#oauth-20-tokens-that-expire) tutorial shows the details.
 
-A rejected request throws an `AuthenticationException`/`AuthenticationError` (`401`) or an authorization exception (`403`); see [Exception mapping](../error-handling/index.md).
+A rejected request throws an `AuthenticationException`/`AuthenticationError` (`401`) or an authorization exception (`403`). In Rust, it returns `Error::Authentication` or `Error::Authorization` instead. See [Exception mapping](../error-handling/index.md).

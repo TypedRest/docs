@@ -1,6 +1,6 @@
 # XML
 
-XML serialization is available in the .NET and Java/Kotlin implementations of TypedRest.
+XML serialization is available in the .NET, Java/Kotlin and Rust implementations of TypedRest.
 
 === "C#"
     The XML serializer uses .NET's built-in `System.Xml.Serialization.XmlSerializer`:
@@ -99,6 +99,28 @@ XML serialization is available in the .NET and Java/Kotlin implementations of Ty
         URI.create("http://example.com/"),
         serializer = XmlUtilSerializer(xml)
     )
+    ```
+
+=== "Rust"
+
+    Enable the `xml` feature of `typedrest`. The serializer uses [quick-xml](https://docs.rs/quick-xml) and [serde](https://serde.rs/):
+
+    ```bash
+    cargo add typedrest --features xml
+    ```
+
+    ```rust
+    let endpoint = EntryEndpoint::builder("http://example.com/")
+        .serializer(XmlSerializer::default())
+        .build()?;
+    ```
+
+    The name of the root element is the name of the Rust type. Use `#[serde(rename = "...")]` to change it.
+
+    Lists are wrapped in an additional element named `ArrayOf` followed by the name of the list elements, e.g. `<ArrayOfContact>`, the same as in .NET. When reading, any name is accepted. If the server expects a different name, or you send empty lists, whose element name is not known, set the name yourself:
+
+    ```rust
+    let serializer = XmlSerializer::default().with_list_root("Contacts");
     ```
 
 ## Content type

@@ -22,9 +22,9 @@ PUT /contacts/1337, If-Match: "v7"  (Bob)         →  412 Precondition Failed
 
 The exception for `412 Precondition Failed` is:
 
-| .NET                        | Java/Kotlin            | TypeScript         |
-| --------------------------- | ---------------------- | ------------------ |
-| `InvalidOperationException` | `ConcurrencyException` | `ConcurrencyError` |
+| .NET                        | Java/Kotlin            | Rust                 | TypeScript         |
+| --------------------------- | ---------------------- | -------------------- | ------------------ |
+| `InvalidOperationException` | `ConcurrencyException` | `Error::Concurrency` | `ConcurrencyError` |
 
 The example below plays both Alice and Bob, using two endpoint objects for the same contact:
 
@@ -95,6 +95,30 @@ The example below plays both Alice and Bob, using two endpoint objects for the s
 
     `ConcurrencyException` derives from `ConflictException`, the exception type for `409 Conflict`, so catching `ConflictException` handles both.
 
+=== "Rust"
+
+    ```rust
+    use typedrest::Error;
+
+    let alice = client.contacts().get("1337")?;
+    let bob = client.contacts().get("1337")?;
+
+    let alice_copy = alice.read().await?; // ETag "v7"
+    let bob_copy = bob.read().await?;     // ETag "v7"
+
+    // If-Match: "v7", succeeds
+    alice.set(&Contact { email: Some("smith@example.com".into()), ..alice_copy }).await?;
+
+    // If-Match: "v7", fails
+    match bob.set(&Contact { name: "Smith".into(), ..bob_copy }).await {
+        Ok(_) => println!("Saved."),
+        Err(Error::Concurrency(_)) => println!("Someone else changed this contact. Please review their changes."),
+        Err(error) => return Err(error.into()),
+    }
+    ```
+
+    `409 Conflict` is reported as a separate variant. Match `Error::Conflict(_) | Error::Concurrency(_)` to handle both.
+
 === "TypeScript"
 
     ```typescript
@@ -156,6 +180,14 @@ Often the right reaction to a conflict is simply to start over: read the current
     client.contacts["1337"].update({ it.copy(name = "Smith") })
     ```
 
+=== "Rust"
+
+    ```rust
+    client.contacts().get("1337")?.update(|contact| contact.name = "Smith".into()).await?;
+    ```
+
+    Use `update_with_retries()` for a different maximum number of retries.
+
 === "TypeScript"
 
     ```typescript
@@ -166,7 +198,7 @@ If the server sends a `Retry-After` header with the `412`, TypedRest waits that 
 
 The change you pass in may run more than once, so it must only depend on the entity it receives, not on state that changes between calls.
 
-If all retries fail, the last exception is thrown.
+If all retries fail, the last exception is thrown (or the last error returned, in Rust).
 
 ### JSON Patch
 

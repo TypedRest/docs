@@ -56,6 +56,21 @@ All endpoints provide methods for resolving links:
 
     These methods use the endpoint's [cached links](#link-caching). On cache miss, they perform a lazy lookup using HTTP `HEAD`.
 
+=== "Rust"
+
+    ```rust
+    // Resolves all links with a specific relation type.
+    fn links(&self, rel: &str) -> Vec<ResolvedLink>;
+
+    // Resolves a single link with a specific relation type.
+    async fn link(&self, rel: &str) -> Result<Url>;
+
+    // Resolves a link template with a specific relation type.
+    async fn link_template(&self, rel: &str, variables: &[(&str, &str)]) -> Result<Url>;
+    ```
+
+    These methods use the endpoint's [cached links](#link-caching). On cache miss, `link()` and `link_template()` perform a lazy lookup using HTTP `HEAD` and return `Error::NotFound` if the server does not provide the link then either. `links()` never sends a request and returns an empty list instead.
+
 === "TypeScript"
 
     ```typescript

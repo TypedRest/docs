@@ -7,6 +7,7 @@ Unlike the SSE endpoint, this has no event types, event IDs or automatic reconne
 !!! note
     For .NET, use the [TypedRest.Reactive](https://www.nuget.org/packages/TypedRest.Reactive/) NuGet package.  
     For Java/Kotlin, use the [typedrest-reactive](https://central.sonatype.com/artifact/net.typedrest/typedrest-reactive) Maven artifact.  
+    For Rust, reactive endpoints are part of the main `typedrest` crate and provide `Stream`s via `stream()` instead of observables.  
     For TypeScript, reactive endpoints are part of the main `typedrest` package and provide `AsyncIterable`s via `stream()` instead of observables.
 
 | Method     | Input | Result        | HTTP Verb | Description                    |
@@ -43,6 +44,27 @@ Unlike the SSE endpoint, this has no event types, event IDs or automatic reconne
     // Subscribe to the stream
     val stream = events.getObservable()
     stream.subscribe { x -> println("Event: ${x.type} - ${x.message}") }
+    ```
+
+=== "Rust"
+
+    ```rust
+    use futures_util::TryStreamExt;
+    use std::pin::pin;
+
+    let events = StreamingEndpoint::<Event>::new(&client, "events");
+
+    // Consume the stream
+    let mut stream = pin!(events.stream());
+    while let Some(x) = stream.try_next().await? {
+        println!("Event: {} - {}", x.r#type, x.message);
+    }
+    ```
+
+    Use `with_separator()` if the server does not delimit entities with `\n`:
+
+    ```rust
+    let events = StreamingEndpoint::<Event>::new(&client, "events").with_separator("\r\n");
     ```
 
 === "TypeScript"

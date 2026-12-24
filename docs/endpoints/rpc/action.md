@@ -35,6 +35,15 @@ RPC endpoint that is invoked with no input or output.
     refresh.invoke()
     ```
 
+=== "Rust"
+
+    ```rust
+    let refresh = ActionEndpoint::new(&client, "refresh");
+
+    // Invoke the action
+    refresh.invoke().await?;
+    ```
+
 === "TypeScript"
 
     ```typescript

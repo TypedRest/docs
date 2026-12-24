@@ -10,26 +10,26 @@ DTO generation is on by default for the [source generator](source-generator.md) 
 
 It produces one type for every schema in the document's `components`, whether an endpoint uses it or not, plus one for every request or response body defined inline. Each language gets the idiomatic shape:
 
-| Schema   | C#                                    | Java                                  | Kotlin       | TypeScript                     |
-| -------- | ------------------------------------- | ------------------------------------- | ------------ | ------------------------------ |
-| `object` | `partial class` with properties       | class with getters and setters        | `data class` | `interface`                    |
-| `enum`   | `enum`                                | `enum`                                | `enum class` | union of literals, e.g. `'a' \| 'b'` |
+| Schema   | C#                              | Java                           | Kotlin       | Rust                        | TypeScript                           |
+| -------- | ------------------------------- | ------------------------------ | ------------ | --------------------------- | ------------------------------------ |
+| `object` | `partial class` with properties | class with getters and setters | `data class` | `struct` with public fields | `interface`                          |
+| `enum`   | `enum`                          | `enum`                         | `enum class` | `enum`                      | union of literals, e.g. `'a' \| 'b'` |
 
-Properties map to the closest built-in type: strings, numbers and booleans to the language's own; `format`s such as `date-time` or `uuid` to the matching date and ID types (except in TypeScript, where they stay `string`); arrays to lists; and `additionalProperties` to dictionaries or maps. A schema with no usable type information becomes an untyped JSON value (see [Serializers](#serializers)).
+Properties map to the closest built-in type: strings, numbers and booleans to the language's own; `format`s such as `date-time` or `uuid` to the matching date and ID types (from the `chrono` and `uuid` crates in Rust, except in TypeScript, where they stay `string`); arrays to lists; and `additionalProperties` to dictionaries or maps. A schema with no usable type information becomes an untyped JSON value (see [Serializers](#serializers)).
 
-Properties listed under `required` are non-nullable; all others are nullable. Kotlin and C# (11 or later) also make you set required properties when constructing the type, and Java marks optional properties with JSpecify `@Nullable` so that Kotlin callers keep null safety.
+Properties listed under `required` are non-nullable; all others are nullable. Kotlin and C# (11 or later) also make you set required properties when constructing the type, and Java marks optional properties with JSpecify `@Nullable` so that Kotlin callers keep null safety. In Rust, optional properties are wrapped in an `Option`. Structs derive `Default` unless they have a required enum, so you can fill in the remaining fields with `..Default::default()`.
 
 ### Naming
 
 - DTO types are named after the schemas in `components`, converted to `PascalCase`.
 - Request and response bodies defined inline rather than in `components` get types named after their endpoint. Inline schemas nested in them get the property name appended.
-- DTOs go into a namespace (C#), package (Kotlin/Java) or directory (TypeScript) of their own, set with `DtoNamespace` or `--dto-namespace`. It defaults to the endpoint namespace in C#, a `dtos` subpackage on the JVM and a `dtos` directory in TypeScript.
+- DTOs go into a namespace (C#), package (Kotlin/Java), module (Rust) or directory (TypeScript) of their own, set with `DtoNamespace` or `--dto-namespace`. It defaults to the endpoint namespace in C#, a `dtos` subpackage on the JVM, a `dtos` module in Rust and a `dtos` directory in TypeScript.
 
 DTO members follow the language's conventions, with the original name kept in a serializer annotation, e.g. `[JsonProperty("first_name")] public string FirstName`. TypeScript is the exception: members keep the exact name used on the wire, because TypedRest for TypeScript deserializes with `JSON.parse()` and so has no way to map a property to a differently named field.
 
 ### Schema composition
 
-`allOf` combines the properties of all its entries into one type. A `$ref` entry becomes a base type where the language allows it: the first one is the base class in C#, and every one is extended by the interface in TypeScript. Java and Kotlin flatten all entries into the type instead, so every property is still present but the inheritance relationship is lost.
+`allOf` combines the properties of all its entries into one type. A `$ref` entry becomes a base type where the language allows it: the first one is the base class in C#, and every one is extended by the interface in TypeScript. Java, Kotlin and Rust flatten all entries into the type instead, so every property is still present but the inheritance relationship is lost.
 
 `oneOf` and `anyOf` have no portable equivalent across the target languages, so the variants are merged into a single type holding the properties of every variant:
 
@@ -64,6 +64,7 @@ Generated DTOs have to be annotated for whichever [serializer](../serializers/js
 | C#         | `newtonsoft`, `system-text-json` | `newtonsoft` |
 | Kotlin     | `kotlinx`, `jackson`, `moshi`    | `kotlinx`    |
 | Java       | `jackson`, `moshi`               | `jackson`    |
+| Rust       | *(none, always serde)*           |              |
 | TypeScript | *(none)*                         |              |
 
 Each default matches what the corresponding TypedRest port uses out of the box, so most projects never set this.
@@ -72,7 +73,7 @@ Each default matches what the corresponding TypedRest port uses out of the box, 
 
 **Java cannot use `kotlinx`.** kotlinx.serialization generates its serializers with a Kotlin compiler plugin and cannot handle a class written in Java, so the tool rejects the combination.
 
-The serializer also decides what an untyped JSON value is: `JToken`/`JObject` (Newtonsoft.Json) or `JsonNode`/`JsonObject` (System.Text.Json) in C#, `JsonElement` with kotlinx.serialization or `Object`/`Any` with the other JVM serializers, and `unknown` in TypeScript.
+The serializer also decides what an untyped JSON value is: `JToken`/`JObject` (Newtonsoft.Json) or `JsonNode`/`JsonObject` (System.Text.Json) in C#, `JsonElement` with kotlinx.serialization or `Object`/`Any` with the other JVM serializers, `serde_json::Value` in Rust and `unknown` in TypeScript.
 
 ### Extending generated DTOs
 
@@ -101,6 +102,18 @@ Generated DTOs are overwritten whenever they are regenerated, so do not edit the
 
     ```kotlin
     val Contact.displayName get() = "$firstName $lastName"
+    ```
+
+=== "Rust"
+
+    Add an `impl` block for the generated type anywhere else in the same crate:
+
+    ```rust
+    impl Contact {
+        pub fn display_name(&self) -> String {
+            format!("{} {}", self.first_name, self.last_name)
+        }
+    }
     ```
 
 === "TypeScript"
@@ -153,6 +166,14 @@ The generated endpoints do not care where the DTOs come from. They **reference t
     typedrest-codegen generate -l kotlin -f myapi.yml -o src/main/kotlin/ -s MyService -n com.mycompany.myservice --dto-namespace com.mycompany.myservice.model
     ```
 
+=== "Rust"
+
+    Without generated DTOs, `--dto-namespace` is the path of a module or the name of a crate providing them:
+
+    ```bash
+    typedrest-codegen generate -l rust -f myapi.yml -o src/my_service/ -s MyService --dto-namespace crate::model
+    ```
+
 === "TypeScript"
 
     ```bash
@@ -170,9 +191,9 @@ The generated endpoints do not care where the DTOs come from. They **reference t
 
 **Matching names for inline bodies.** Request and response bodies defined inline have no schema name, so without generated DTOs the endpoints type them as untyped JSON values. To use your own type instead, move the schema into `components` under the name of your type, or point the endpoint's `schema` at an existing component in the [`x-typedrest` extension](custom-code.md#1-annotate-the-document).
 
-**The right serializer.** Your DTOs are (de)serialized by the serializer the entry endpoint is configured with. Annotate them for that serializer, and make sure the [generated entry constructor](#serializers) picks the same one, or [write your own](custom-code.md). For example, Kotlin types used with the default `kotlinx` serializer must be `@Serializable`. In TypeScript, DTOs must be plain data types (interfaces or type aliases), since responses are parsed with `JSON.parse()` and cast.
+**The right serializer.** Your DTOs are (de)serialized by the serializer the entry endpoint is configured with. Annotate them for that serializer, and make sure the [generated entry constructor](#serializers) picks the same one, or [write your own](custom-code.md). For example, Kotlin types used with the default `kotlinx` serializer must be `@Serializable`, and Rust types must implement serde's `Serialize` and `Deserialize`. In TypeScript, DTOs must be plain data types (interfaces or type aliases), since responses are parsed with `JSON.parse()` and cast.
 
-**A key for collections.** A [collection endpoint](../endpoints/generic/collection.md) needs to find the ID of a newly created element when the server sends no `Location` header: `[Key]` attribute on a property in C#, a public `getId()` method on the JVM, an `id` property in TypeScript.
+**A key for collections.** A [collection endpoint](../endpoints/generic/collection.md) needs to find the ID of a newly created element when the server sends no `Location` header: `[Key]` attribute on a property in C#, a public `getId()` method on the JVM, an `id` property in TypeScript. In Rust, call `with_id()` on the collection, e.g. `client.contacts().with_id(|x| x.id.clone())`. The generated code only does this for you if it also generates the DTOs.
 
 ### Sharing DTOs with the service
 

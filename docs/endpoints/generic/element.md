@@ -77,6 +77,29 @@ Endpoint for an individual resource.
     contact.delete()
     ```
 
+=== "Rust"
+
+    ```rust
+    let contact = ElementEndpoint::<Contact>::new(&client, "contacts/123");
+
+    // Check if the element exists
+    let exists: bool = contact.exists().await?;
+
+    // Read the entity
+    let entity: Contact = contact.read().await?;
+
+    // Update the entire entity
+    contact.set(&Contact { name: "Jane Doe".into(), email: Some("jane@example.com".into()), ..Default::default() }).await?;
+
+    // Partially update the entity
+    contact.merge(&json!({ "email": "newemail@example.com" })).await?;
+
+    // Delete the element
+    contact.delete().await?;
+    ```
+
+    `merge()` accepts any type that serializes to a part of the entity, such as a struct with only some of the fields or, as above, a value created with [`serde_json::json!`](https://docs.rs/serde_json/latest/serde_json/macro.json.html).
+
 === "TypeScript"
 
     ```typescript
@@ -134,10 +157,16 @@ The entity type can itself be generic, e.g., a `Page<Contact>` wrapper or a plai
         ElementEndpointImpl<Page<Contact>>(referrer, relativeUri, javaTypeOf<Page<Contact>>())
     ```
 
+=== "Rust"
+
+    ```rust
+    let page = ElementEndpoint::<Page<Contact>>::new(&client, "contacts/page/1");
+    ```
+
 === "TypeScript"
 
     ```typescript
     const page = new ElementEndpoint<Page<Contact>>(client, "contacts/page/1");
     ```
 
-The [serializer](../../serializers/index.md) must be able to handle the generic type, e.g., by annotating `Page` with `@Serializable` when using kotlinx.serialization.
+The [serializer](../../serializers/index.md) must be able to handle the generic type, e.g., by annotating `Page` with `@Serializable` when using kotlinx.serialization or deriving serde's `Serialize` and `Deserialize` for it in Rust.

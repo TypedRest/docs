@@ -116,6 +116,62 @@ Most of what an endpoint does comes from TypedRest and is tested there. What is 
     assertEquals("""{"name":"Smith"}""", request.body.readUtf8())
     ```
 
+=== "Rust"
+
+    Install [wiremock](https://docs.rs/wiremock), which runs a mock HTTP server:
+
+    ```bash
+    cargo add --dev wiremock serde_json
+    cargo add --dev tokio --features macros,rt-multi-thread
+    ```
+
+    Point your entry endpoint at the mock server's URI:
+
+    ```rust
+    use serde_json::json;
+    use typedrest::{ElementEndpoint, EntryEndpoint};
+    use wiremock::{Mock, MockServer, ResponseTemplate, matchers::{body_json, method, path}};
+
+    #[tokio::test]
+    async fn reads_contact() {
+        let server = MockServer::start().await;
+        let client = EntryEndpoint::new(&server.uri()).unwrap();
+        let endpoint = ElementEndpoint::<Contact>::new(&client, "contacts/1");
+
+        Mock::given(method("GET"))
+            .and(path("/contacts/1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "name": "Smith" })))
+            .mount(&server)
+            .await;
+
+        let contact = endpoint.read().await.unwrap();
+        assert_eq!(contact.name, "Smith");
+    }
+    ```
+
+    The server answers requests that match no mock with `404 Not Found`. To verify a request body, use `body_json()`. `expect(1)` makes the test fail if the request was not sent exactly once:
+
+    ```rust
+    #[tokio::test]
+    async fn sets_contact() {
+        let server = MockServer::start().await;
+        let client = EntryEndpoint::new(&server.uri()).unwrap();
+        let endpoint = ElementEndpoint::<Contact>::new(&client, "contacts/1");
+
+        Mock::given(method("PUT"))
+            .and(path("/contacts/1"))
+            .and(body_json(json!({ "name": "Smith" })))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        endpoint.set(&Contact { name: "Smith".into(), ..Default::default() }).await.unwrap();
+    }
+    ```
+
+    [Sample-Rust](https://github.com/TypedRest/Sample-Rust) has a complete set of tests like this for its client.
+
 === "TypeScript"
 
     Install [Vitest](https://vitest.dev/) and [vitest-fetch-mock](https://github.com/IanVS/vitest-fetch-mock) to intercept `fetch` calls:
@@ -218,6 +274,23 @@ A mock server is also the easiest way to produce error responses that are hard t
     server.enqueue(MockResponse().setResponseCode(404))
 
     assertThrows<NotFoundException> { endpoint.read() }
+    ```
+
+=== "Rust"
+
+    ```rust
+    use typedrest::Error;
+
+    #[tokio::test]
+    async fn reports_missing_contact() {
+        let server = MockServer::start().await;
+        let client = EntryEndpoint::new(&server.uri()).unwrap();
+        let endpoint = ElementEndpoint::<Contact>::new(&client, "contacts/1");
+
+        Mock::given(path("/contacts/1")).respond_with(ResponseTemplate::new(404)).mount(&server).await;
+
+        assert!(matches!(endpoint.read().await, Err(Error::NotFound(_))));
+    }
     ```
 
 === "TypeScript"

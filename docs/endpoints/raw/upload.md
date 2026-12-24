@@ -49,6 +49,29 @@ Endpoint that accepts binary uploads.
     }
     ```
 
+=== "Rust"
+
+    ```rust
+    let attachments = UploadEndpoint::new(&client, "issues/456/attachments");
+
+    // Upload from memory
+    let data = tokio::fs::read("document.pdf").await?;
+    attachments.upload_from(data, None, Some("application/pdf")).await?;
+
+    // Or upload from a file without loading all of it into memory
+    let file = tokio::fs::File::open("document.pdf").await?;
+    attachments.upload_from(Body::wrap_stream(ReaderStream::new(file)), None, Some("application/pdf")).await?;
+    ```
+
+    `Body` is `typedrest::reqwest::Body` and `ReaderStream` is from the [tokio-util](https://docs.rs/tokio-util) crate.
+
+    To upload a multipart form instead of a raw body, enable the `multipart` feature of `typedrest` and specify the name of the form field. The second parameter of `upload_from()` is the file name to put in the form:
+
+    ```rust
+    let attachments = UploadEndpoint::new(&client, "issues/456/attachments").with_form_field("file");
+    attachments.upload_from(data, Some("document.pdf"), Some("application/pdf")).await?;
+    ```
+
 === "TypeScript"
 
     ```typescript

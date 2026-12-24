@@ -2,7 +2,7 @@
 
 TypedRest can build clients for you: the code generation tool reads an [OpenAPI/Swagger](https://swagger.io/resources/open-api/) document, infers [TypedRest Endpoints](../endpoints/index.md) from patterns in the described paths and generates source code for a client.
 
-It can generate C#, Java, Kotlin and TypeScript clients.
+It can generate C#, Java, Kotlin, Rust and TypeScript clients.
 
 !!! tip "Prefer to let an AI agent do this?"
     The [`typedrest-client` skill](https://github.com/TypedRest/agent-skills) can run the generator, review what it inferred and write overrides for you.
@@ -13,7 +13,7 @@ It can generate C#, Java, Kotlin and TypeScript clients.
 : Generates the C# client during compilation, straight from a spec file referenced by your project. Nothing is written to your source tree. Best for .NET projects that build the client alongside the code that consumes it.
 
 [Command-line tool](cli.md)
-: Writes the generated code to disk as `.cs`, `.java`, `.kotlin` or `.ts` files that you check in or post-process.
+: Writes the generated code to disk as `.cs`, `.java`, `.kt`, `.rs` or `.ts` files that you check in or post-process.
 
 Both use the same inference, so they infer the same endpoints from the same spec.
 
@@ -136,6 +136,21 @@ paths:
     client.contacts["1337"].poke.invoke()
     ```
 
+=== "Rust"
+
+    ```rust
+    let client = SampleClient::new("https://example.com/api/")?;
+
+    // GET /contacts
+    let contacts: Vec<Contact> = client.contacts().read_all().await?;
+
+    // GET /contacts/1337/note
+    let note: Note = client.contacts().get("1337")?.note().read().await?;
+
+    // POST /contacts/1337/poke
+    client.contacts().get("1337")?.poke().invoke().await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -158,7 +173,7 @@ Type and property names are derived from the path segments:
 - The entry endpoint is named after the service, e.g. `SampleClient`.
 - Collection and indexer endpoints are depluralized, e.g. `/contacts` becomes a `ContactCollectionEndpoint` exposed as a `Contacts` property.
 - The element of a collection gets the `Element` suffix, e.g. `ContactElementEndpoint`.
-- `kebab-case`, `snake_case` and `camelCase` segments are all converted to `PascalCase` for C#, and to `camelCase` for TypeScript, Kotlin and Java.
+- `kebab-case`, `snake_case` and `camelCase` segments are all converted to `PascalCase` for C#, to `camelCase` for TypeScript, Kotlin and Java, and to `snake_case` for Rust.
 
 If the same name would be generated in more than one place, the parent name is used as a prefix to disambiguate.
 

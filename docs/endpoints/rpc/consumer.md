@@ -35,6 +35,15 @@ RPC endpoint that takes an entity as input when invoked.
     logger.invoke(LogEntry("Hello, world!", "Info"))
     ```
 
+=== "Rust"
+
+    ```rust
+    let logger = ConsumerEndpoint::<LogEntry>::new(&client, "log");
+
+    // Invoke with input
+    logger.invoke(&LogEntry { message: "Hello, world!".into(), level: "Info".into() }).await?;
+    ```
+
 === "TypeScript"
 
     ```typescript

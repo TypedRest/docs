@@ -103,6 +103,33 @@ Run the service inside the test process and point the client at it. Replace the 
 
     `ContactsService` stands for whatever the service's controllers depend on. [Sample-Kotlin](https://github.com/TypedRest/Sample-Kotlin) has a complete set of tests like this.
 
+=== "Rust"
+
+    Start the service on port `0` (a random free port) in a background task. This example uses [axum](https://docs.rs/axum):
+
+    ```rust
+    use tokio::net::TcpListener;
+
+    async fn start() -> MyClient {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let uri = format!("http://{}/", listener.local_addr().unwrap());
+        let app = router(ContactsService::in_memory());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        MyClient::new(&uri).unwrap()
+    }
+
+    #[tokio::test]
+    async fn creates_and_reads_contact() {
+        let client = start().await;
+
+        let smith = client.contacts().create(&Contact { name: "Smith".into(), ..Default::default() }).await.unwrap().unwrap();
+
+        assert_eq!(smith.read().await.unwrap().name, "Smith");
+    }
+    ```
+
+    `router()` stands for a function that builds your service's `axum::Router`, and `ContactsService::in_memory()` for a version of whatever its routes depend on that needs no external database. [Sample-Rust](https://github.com/TypedRest/Sample-Rust) has a complete set of tests like this, using an in-memory SQLite database.
+
 === "TypeScript"
 
     If the service runs on Node.js, start it on port `0` (a random free port) with mocked dependencies. A [Vitest fixture](https://vitest.dev/guide/test-context#extend-test-context) does this for every test:

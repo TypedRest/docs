@@ -68,6 +68,31 @@ Endpoint for a binary blob that can be downloaded or uploaded.
     }
     ```
 
+=== "Rust"
+
+    ```rust
+    let avatar = BlobEndpoint::new(&client, "users/123/avatar");
+
+    // Download into memory
+    let data = avatar.download().await?.bytes().await?;
+
+    // Or download to a file, piece by piece
+    let mut response = avatar.download().await?;
+    let mut file = tokio::fs::File::create("avatar.jpg").await?;
+    while let Some(chunk) = response.chunk().await? {
+        file.write_all(&chunk).await?;
+    }
+
+    // Upload from memory
+    avatar.upload_from(data, Some("image/jpeg")).await?;
+
+    // Or upload from a file without loading all of it into memory
+    let file = tokio::fs::File::open("new-avatar.jpg").await?;
+    avatar.upload_from(Body::wrap_stream(ReaderStream::new(file)), Some("image/jpeg")).await?;
+    ```
+
+    `Body` is `typedrest::reqwest::Body` and `ReaderStream` is from the [tokio-util](https://docs.rs/tokio-util) crate.
+
 === "TypeScript"
 
     ```typescript

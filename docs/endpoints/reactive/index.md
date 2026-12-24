@@ -8,11 +8,11 @@ Reactive endpoints turn repeated or long-running HTTP requests into a stream of 
 - [Streaming endpoint](streaming.md) - receive entities the server writes into a persistent connection
 
 !!! note "Packages"
-    For .NET, add the [TypedRest.Reactive](https://www.nuget.org/packages/TypedRest.Reactive/) NuGet package. For Java/Kotlin, add the [typedrest-reactive](https://central.sonatype.com/artifact/net.typedrest/typedrest-reactive) Maven artifact. In TypeScript, reactive endpoints are part of the main `typedrest` package.
+    For .NET, add the [TypedRest.Reactive](https://www.nuget.org/packages/TypedRest.Reactive/) NuGet package. For Java/Kotlin, add the [typedrest-reactive](https://central.sonatype.com/artifact/net.typedrest/typedrest-reactive) Maven artifact. In Rust, reactive endpoints are part of the main `typedrest` crate (the `reactive` feature, enabled by default). In TypeScript, reactive endpoints are part of the main `typedrest` package.
 
 ## Streams
 
-.NET and Java/Kotlin provide streams as [ReactiveX](https://reactivex.io/) observables via `GetObservable()`/`getObservable()`. TypeScript provides them as async iterables via `stream()`.
+.NET and Java/Kotlin provide streams as [ReactiveX](https://reactivex.io/) observables via `GetObservable()`/`getObservable()`. Rust provides them as [`Stream`](https://docs.rs/futures-core/latest/futures_core/stream/trait.Stream.html)s via `stream()`. Use the [futures-util](https://docs.rs/futures-util) crate to consume them. TypeScript provides them as async iterables via `stream()`.
 
 Nothing is sent until you subscribe to the observable or start iterating.
 
@@ -56,6 +56,24 @@ Nothing is sent until you subscribe to the observable or start iterating.
 
     subscription.dispose()
     ```
+
+=== "Rust"
+
+    `break` out of the loop or drop the stream. This cancels the request or the wait between polls. To stop a stream from somewhere else, combine it with a future that signals the end, using `take_until()` from [futures-util](https://docs.rs/futures-util):
+
+    ```rust
+    use futures_util::{StreamExt, TryStreamExt};
+    use std::pin::pin;
+
+    let timeout = tokio::time::sleep(Duration::from_secs(60));
+
+    let mut stream = pin!(events.stream().take_until(timeout));
+    while let Some(x) = stream.try_next().await? {
+        println!("{}", x.r#type);
+    }
+    ```
+
+    A stream also ends after the first error it returns.
 
 === "TypeScript"
 

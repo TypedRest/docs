@@ -1,6 +1,6 @@
 # BSON
 
-BSON (Binary JSON) serialization is available in the .NET implementation of TypedRest.
+BSON (Binary JSON) serialization is available in the .NET and Rust implementations of TypedRest.
 
 === "C#"
 
@@ -18,6 +18,22 @@ BSON (Binary JSON) serialization is available in the .NET implementation of Type
     - String enums with camel-case naming
     - Null values are not serialized
     - Automatic type name handling
+
+=== "Rust"
+
+    Enable the `bson` feature of `typedrest`. The serializer uses the [bson](https://docs.rs/bson) crate:
+
+    ```bash
+    cargo add typedrest --features bson
+    ```
+
+    ```rust
+    let endpoint = EntryEndpoint::builder("http://example.com/")
+        .serializer(BsonSerializer::default())
+        .build()?;
+    ```
+
+    BSON only allows documents at the top level. Lists of entities are therefore sent as documents with the indexes as keys, which is also how BSON represents nested arrays.
 
 ## Content type
 

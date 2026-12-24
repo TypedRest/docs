@@ -66,6 +66,21 @@ To tell clients that it supports this, the server includes `Accept-Ranges: eleme
     val more = !page.endReached
     ```
 
+=== "Rust"
+
+    ```rust
+    let page = client.contacts().read_range(0..=49).await?;
+
+    for contact in &page.elements {
+        println!("{}", contact.name);
+    }
+
+    if let Some(range) = &page.range {
+        println!("Elements {}-{} of {:?}", range.from, range.to, range.length);
+    }
+    let more = !page.end_reached();
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -152,6 +167,46 @@ To process a large collection one page at a time, keep asking for the range afte
         println(contact.name)
     ```
 
+=== "Rust"
+
+    This uses the [async-stream](https://docs.rs/async-stream) and [futures-util](https://docs.rs/futures-util) crates:
+
+    ```rust
+    use async_stream::try_stream;
+    use futures_util::Stream;
+    use serde::de::DeserializeOwned;
+    use typedrest::{CollectionEndpoint, Result};
+
+    pub fn read_all_paged<T: DeserializeOwned, E>(collection: &CollectionEndpoint<T, E>, page_size: u64) -> impl Stream<Item = Result<T>> {
+        try_stream! {
+            let mut from = 0;
+            loop {
+                let page = collection.read_range(from..=from + page_size - 1).await?;
+                let next = if page.end_reached() { None } else { page.range.map(|range| range.to + 1) };
+                for entity in page.elements {
+                    yield entity;
+                }
+
+                match next {
+                    Some(next) => from = next,
+                    None => break,
+                }
+            }
+        }
+    }
+    ```
+
+    ```rust
+    use futures_util::TryStreamExt;
+    use std::pin::pin;
+
+    let contacts = client.contacts();
+    let mut stream = pin!(read_all_paged(&contacts, 50));
+    while let Some(contact) = stream.try_next().await? {
+        println!("{}", contact.name);
+    }
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -185,9 +240,9 @@ Pages are fetched only as the loop needs them. Stopping the loop early stops fet
 
 A server may answer with `Content-Range: elements 0-49/*` if counting all elements is expensive. Then TypedRest cannot tell from the response whether this was the last page, and `EndReached` stays false. The loop above then requests one range past the end and gets `416 Range Not Satisfiable`. Treat that as the end of the collection:
 
-| .NET                        | Java/Kotlin         | TypeScript                 |
-| --------------------------- | ------------------- | -------------------------- |
-| `InvalidOperationException` | `ConflictException` | `RangeNotSatisfiableError` |
+| .NET                        | Java/Kotlin         | Rust                         | TypeScript                 |
+| --------------------------- | ------------------- | ---------------------------- | -------------------------- |
+| `InvalidOperationException` | `ConflictException` | `Error::RangeNotSatisfiable` | `RangeNotSatisfiableError` |
 
 === "C#"
 
@@ -224,6 +279,15 @@ A server may answer with `Content-Range: elements 0-49/*` if counting all elemen
         if (from > 0 && ex.status == HttpStatusCode.RangeNotSatisfiable) break
         throw ex
     }
+    ```
+
+=== "Rust"
+
+    ```rust
+    let page = match collection.read_range(from..=from + page_size - 1).await {
+        Err(Error::RangeNotSatisfiable(_)) if from > 0 => break,
+        page => page?,
+    };
     ```
 
 === "TypeScript"
@@ -264,6 +328,12 @@ Leave out the start of the range to get the last elements of the collection inst
     val latest = client.contacts.readRange(null, 10)
     ```
 
+=== "Rust"
+
+    ```rust
+    let latest = client.contacts().read_range(ElementRange::last(10)).await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -274,9 +344,9 @@ This sends `Range: elements=-10`. Likewise, leaving out the end (`elements=100-`
 
 ## Checking for support
 
-After any request to the collection, the read range allowed property (`ReadRangeAllowed` in .NET, `getReadRangeAllowed()` in Java, `readRangeAllowed` in Kotlin and TypeScript) tells you whether the server sent `Accept-Ranges: elements`. It is `null`/`undefined` before the first request.
+After any request to the collection, the read range allowed property (`ReadRangeAllowed` in .NET, `getReadRangeAllowed()` in Java, `readRangeAllowed` in Kotlin and TypeScript, `is_read_range_allowed()` in Rust) tells you whether the server sent `Accept-Ranges: elements`. It is `null`/`undefined`/`None` before the first request.
 
-If the server uses a different unit name in its `Range` headers, such as `items`, change the endpoint's range unit (`RangeUnit` in .NET, `setRangeUnit()` in Java, `rangeUnit` in Kotlin and TypeScript) before sending requests. In .NET, Java and Kotlin the range unit belongs to the endpoint class, not to its interface, so the client has to expose the collection as the class type (`CollectionEndpoint` or `GenericCollectionEndpointImpl`) for you to change it.
+If the server uses a different unit name in its `Range` headers, such as `items`, change the endpoint's range unit (`RangeUnit` in .NET, `setRangeUnit()` in Java, `rangeUnit` in Kotlin and TypeScript, `set_range_unit()` in Rust) before sending requests. In .NET, Java and Kotlin the range unit belongs to the endpoint class, not to its interface, so the client has to expose the collection as the class type (`CollectionEndpoint` or `GenericCollectionEndpointImpl`) for you to change it.
 
 ## Next steps
 

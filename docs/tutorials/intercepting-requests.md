@@ -12,6 +12,7 @@ Endpoint methods have no parameters for this. Instead, you add an **interceptor*
 |---------------|----------------------------|
 | C#            | `DelegatingHandler`        |
 | Java / Kotlin | OkHttp `Interceptor`       |
+| Rust          | `HttpClient` implementation |
 | TypeScript    | `DelegatingHttpClient`     |
 
 This tutorial shows two interceptors:
@@ -28,7 +29,7 @@ Endpoint methods have no parameter for HTTP headers. You can set [default header
 The request context covers these. You register its interceptor on the HTTP client once. Then you set a context around one or more calls, and the interceptor adds the context's headers to every request sent while it is active.
 
 !!! tip "Distributed tracing"
-    For W3C Trace Context (`traceparent`), you may not need a request context at all. In .NET, `HttpClient` sends `traceparent` for the current `Activity`, and TypedRest starts an `Activity` for each endpoint call (source name `TypedRest`). On the JVM and in TypeScript, the OpenTelemetry instrumentation for OkHttp and `fetch` does the same. Use a request context for headers that tracing does not cover.
+    For W3C Trace Context (`traceparent`), you may not need a request context at all. In .NET, `HttpClient` sends `traceparent` for the current `Activity`, and TypedRest starts an `Activity` for each endpoint call (source name `TypedRest`). On the JVM and in TypeScript, the OpenTelemetry instrumentation for OkHttp and `fetch` does the same. In Rust, use [reqwest-tracing](https://docs.rs/reqwest-tracing) with the `middleware` feature of `typedrest`. Use a request context for headers that tracing does not cover.
 
 ### Register the request context interceptor
 
@@ -66,6 +67,21 @@ The request context covers these. You register its interceptor on the HTTP clien
     ```kotlin
     val client = AddressBookClient(URI.create("https://example.com/api/"), OkHttpClient().withRequestContext())
     ```
+
+=== "Rust"
+
+    Wrap the HTTP client in a `RequestContextHttpClient`:
+
+    ```rust
+    use typedrest::{EntryEndpoint, RequestContextHttpClient, reqwest};
+
+    let client: AddressBookClient = EntryEndpoint::builder("https://example.com/api/")
+        .http_client(RequestContextHttpClient::new(reqwest::Client::new()))
+        .build()?
+        .into();
+    ```
+
+    This requires your client to implement `From<EntryEndpoint>`, as shown in [Authentication](authentication.md#http-basic-authentication).
 
 === "TypeScript"
 
@@ -146,6 +162,26 @@ The request context covers these. You register its interceptor on the HTTP clien
         The endpoints in `typedrest-reactive` (polling, streaming, Server-Sent Events) send their requests on RxJava's I/O scheduler, so they do not see the context.
 
         In coroutines, call `use()` inside the coroutine, around the TypedRest calls, rather than around code that switches dispatchers. TypedRest's endpoint methods are blocking and the block passed to `use()` cannot suspend, so the context then stays on one thread.
+
+=== "Rust"
+
+    `RequestContext::scope()` makes a context current while a future runs:
+
+    ```rust
+    use typedrest::{RequestContext, reqwest::header::HeaderValue};
+
+    let contact = RequestContext::new()
+        .with_header("X-Correlation-Id", HeaderValue::from_str(correlation_id)?)
+        .scope(async { client.contacts().get("1337")?.read().await })
+        .await?;
+    ```
+
+    The context is stored in a Tokio task-local, so it applies to all requests sent while the future runs.
+
+    !!! warning "Streams and spawned tasks"
+        [Reactive endpoints](../endpoints/reactive/index.md) send their requests when their stream is consumed. Consume the stream inside the future you pass to `scope()`, rather than returning it from there.
+
+        Tasks started with `tokio::spawn()` do not inherit the context. Pass it on by calling `scope()` on `RequestContext::current()` for the spawned future.
 
 === "TypeScript"
 
@@ -233,6 +269,41 @@ The interceptor is called for every response. It reads a copy of the body, so Ty
     }
     ```
 
+=== "Rust"
+
+    Implement the `HttpClient` trait and pass requests on to an inner client. The body of a response can only be read once, so build a new response from it afterwards, using the [http](https://docs.rs/http) crate:
+
+    ```rust
+    use typedrest::{BoxError, HttpClient, http::BoxFuture, reqwest::{Request, Response, header::CONTENT_TYPE}};
+
+    struct ResponseLoggingHttpClient<C>(C);
+
+    impl<C: HttpClient> HttpClient for ResponseLoggingHttpClient<C> {
+        fn execute(&self, request: Request) -> BoxFuture<'_, Result<Response, BoxError>> {
+            Box::pin(async move {
+                let (method, uri) = (request.method().clone(), request.url().clone());
+                let response = self.0.execute(request).await?;
+
+                let content_type = response.headers().get(CONTENT_TYPE);
+                if !content_type.is_some_and(|x| x.as_bytes().starts_with(b"application/json")) {
+                    return Ok(response);
+                }
+
+                let (status, headers) = (response.status(), response.headers().clone());
+                let body = response.bytes().await?;
+                println!("{method} {uri} returned {status}: {}", String::from_utf8_lossy(&body));
+
+                let mut response = http::Response::new(body);
+                *response.status_mut() = status;
+                *response.headers_mut() = headers;
+                Ok(response.into())
+            })
+        }
+    }
+    ```
+
+    If you already use [reqwest-middleware](https://docs.rs/reqwest-middleware), enable the `middleware` feature of `typedrest`. You can then pass a `ClientWithMiddleware` as the HTTP client instead of implementing the trait yourself.
+
 === "TypeScript"
 
     Derive from `DelegatingHttpClient`. `clone()` gives you a copy of the response to read:
@@ -285,6 +356,15 @@ The interceptor is called for every response. It reads a copy of the body, so Ty
         .addInterceptor(ResponseLoggingInterceptor(logger))
         .build()
     val client = AddressBookClient(URI.create("https://example.com/api/"), httpClient)
+    ```
+
+=== "Rust"
+
+    ```rust
+    let client: AddressBookClient = EntryEndpoint::builder("https://example.com/api/")
+        .http_client(ResponseLoggingHttpClient(reqwest::Client::new()))
+        .build()?
+        .into();
     ```
 
 === "TypeScript"
@@ -343,6 +423,17 @@ You can chain several interceptors on one client. The outermost interceptor sees
         .build()
     ```
 
+=== "Rust"
+
+    Pass the inner interceptor to the outer one:
+
+    ```rust
+    let client: AddressBookClient = EntryEndpoint::builder("https://example.com/api/")
+        .http_client(RequestContextHttpClient::new(ResponseLoggingHttpClient(reqwest::Client::new())))
+        .build()?
+        .into();
+    ```
+
 === "TypeScript"
 
     Pass the inner interceptor as the last constructor argument of the outer one:
@@ -359,7 +450,7 @@ You can chain several interceptors on one client. The outermost interceptor sees
 - **Error responses pass through it too.** The interceptor runs before TypedRest turns a non-success status into an exception, so you can log the body the server sent along with the error.
 - **Streaming endpoints that return JSON are read to the end.** If you use [streaming endpoints](../endpoints/reactive/index.md) with JSON content, give them an HTTP client without this interceptor, or check the request URI in the interceptor.
 - **`304 Not Modified` has no body**, even if TypedRest then returns an entity from its [cache](concurrency.md).
-- **Every call is logged**, not only those inside a request context. To log only some calls, keep a flag where the request context is kept (an `AsyncLocal` in .NET, a `ThreadLocal` on the JVM, `AsyncLocalStorage` in Node.js) and check it in the interceptor.
+- **Every call is logged**, not only those inside a request context. To log only some calls, keep a flag where the request context is kept (an `AsyncLocal` in .NET, a `ThreadLocal` on the JVM, a Tokio task-local in Rust, `AsyncLocalStorage` in Node.js) and check it in the interceptor.
 
 !!! warning "Sensitive data"
     Response bodies can contain personal data, and headers can contain secrets such as session cookies. Redact them before writing them to a log.

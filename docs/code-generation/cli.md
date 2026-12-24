@@ -1,6 +1,6 @@
 # Command-line tool
 
-The `typedrest-codegen` tool writes the generated client to disk, as C#, Java, Kotlin or TypeScript files.
+The `typedrest-codegen` tool writes the generated client to disk, as C#, Java, Kotlin, Rust or TypeScript files.
 
 ## Installation
 
@@ -103,6 +103,25 @@ The commands on this page call the tool `typedrest-codegen`. Depending on how yo
 
     Add `net.typedrest:typedrest-reactive` if the document asks for any [polling or streaming](custom-code.md) endpoints.
 
+=== "Rust"
+
+    ```bash
+    typedrest-codegen generate -l rust -f myapi.yml -o src/my_service/ -s MyService --generate-dtos
+    ```
+
+    The output directory is a module. Add it to your crate with `mod my_service;`. If you use `cargo fmt`, put `#[rustfmt::skip]` in front of it.
+
+    The generated code uses [TypedRest for Rust](https://github.com/TypedRest/TypedRest-Rust) and [serde](https://serde.rs/), so add them to the consuming crate:
+
+    ```bash
+    cargo add typedrest
+    cargo add serde --features derive
+    ```
+
+    Depending on the document, the generated DTOs also need `chrono` and `uuid` (both with their `serde` feature) for date and UUID properties, and `serde_json` for [untyped JSON values](dto.md#serializers).
+
+    Upload endpoints with a form field need the `multipart` feature of `typedrest`.
+
 === "TypeScript"
 
     ```bash
@@ -117,7 +136,7 @@ The commands on this page call the tool `typedrest-codegen`. Depending on how yo
 
 Unlike the [source generator](source-generator.md), interfaces and DTOs are opt-in here. Generated endpoints reference the DTO types by name, so without `--generate-dtos` you have to [provide those types yourself](dto.md#bringing-your-own-dtos).
 
-`--generate-interfaces` has no effect for TypeScript, which is structurally typed and whose TypedRest endpoints have no interfaces.
+`--generate-interfaces` has no effect for TypeScript, which is structurally typed and whose TypedRest endpoints have no interfaces. It has no effect for Rust either, whose TypedRest endpoints have no traits describing them.
 
 On the JVM it also changes the generated names: the interface takes the plain name and the class beside it gets the `Impl` suffix. Without it there is no interface and the class keeps the plain name.
 
@@ -130,7 +149,7 @@ open class ContactElementEndpointImpl(...) : ElementEndpointImpl<Contact>(...), 
 open class ContactElementEndpoint(...) : ElementEndpointImpl<Contact>(...)
 ```
 
-Each generated type gets a file of its own. For TypeScript that means one module per type plus an `index.ts` re-exporting all of them; for Kotlin and Java it means a directory tree matching the package, so `--output` is the source root (`src/main/kotlin/`) rather than the package directory.
+Each generated type gets a file of its own. For TypeScript that means one module per type plus an `index.ts` re-exporting all of them; for Rust it means one private module per type plus a `mod.rs` in each directory re-exporting them; for Kotlin and Java it means a directory tree matching the package, so `--output` is the source root (`src/main/kotlin/`) rather than the package directory.
 
 ## Inspecting the inferred structure
 

@@ -28,6 +28,16 @@ The most straightforward way to navigate between endpoints is using hard-coded r
     // Results in: http://example.com/api/contacts
     ```
 
+=== "Rust"
+
+    ```rust
+    let client = EntryEndpoint::new("http://example.com/api/")?;
+    let contacts: CollectionEndpoint<Contact> = CollectionEndpoint::new(&client, "contacts");
+    // Results in: http://example.com/api/contacts
+    ```
+
+    `new()` panics if the relative URI is malformed. Use `try_new()`, which returns a `Result`, for URIs that are only known at runtime.
+
 === "TypeScript"
 
     ```typescript
@@ -91,6 +101,21 @@ This is often not the desired behavior. TypedRest provides a non-standard `./` p
     // child2.uri = http://example.com/endpoint/subresource
     ```
 
+=== "Rust"
+
+    ```rust
+    let parent = ElementEndpoint::<MyEntity>::new(&client, "endpoint");
+    // parent.uri() = http://example.com/endpoint
+
+    // Without ./ prefix - replaces last segment
+    let child1 = ActionEndpoint::new(&parent, "subresource");
+    // child1.uri() = http://example.com/subresource
+
+    // With ./ prefix - appends to path
+    let child2 = ActionEndpoint::new(&parent, "./subresource");
+    // child2.uri() = http://example.com/endpoint/subresource
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -143,6 +168,25 @@ You can also register default links that will be used when the server doesn't pr
         init {
             setDefaultLink("related", "./related-resource")
         }
+    }
+    ```
+
+=== "Rust"
+
+    ```rust
+    struct MyEndpoint(EndpointCore);
+
+    impl MyEndpoint {
+        fn new(referrer: &impl Endpoint, relative_uri: &str) -> Self {
+            let mut core = EndpointCore::new(referrer, relative_uri);
+            core.set_default_link("related", Some("./related-resource"));
+            Self(core)
+        }
+    }
+
+    impl Deref for MyEndpoint {
+        type Target = EndpointCore;
+        fn deref(&self) -> &Self::Target { &self.0 }
     }
     ```
 

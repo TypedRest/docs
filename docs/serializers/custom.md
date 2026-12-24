@@ -4,7 +4,7 @@ If none of the [built-in serializers](index.md) fits your needs, you can impleme
 
 ## Implement the interface
 
-Implement the platform's `Serializer` interface (or appropriate base type):
+Implement the platform's `Serializer` interface or trait (or appropriate base type):
 
 === "C#"
 
@@ -92,6 +92,44 @@ Implement the platform's `Serializer` interface (or appropriate base type):
 
     The `type` is either a plain `Class` or a generic type such as `List<Contact>` (a `ParameterizedType`). Lists of entities are passed as `List<T>`, so you do not need to override `serializeList()` and `deserializeList()`.
 
+=== "Rust"
+
+    Implement the `Serializer` trait. It works with any format that has a [serde](https://serde.rs/) implementation, using [erased-serde](https://docs.rs/erased-serde) to pass entities of any type:
+
+    ```rust
+    use typedrest::{BoxError, Serializer, bytes::Bytes, erased_serde, mime::Mime, serializers::Visit};
+
+    struct MySerializer {
+        media_types: Vec<Mime>,
+    }
+
+    impl Default for MySerializer {
+        fn default() -> Self {
+            Self { media_types: vec!["application/my-format".parse().unwrap()] }
+        }
+    }
+
+    impl Serializer for MySerializer {
+        fn supported_media_types(&self) -> &[Mime] {
+            &self.media_types
+        }
+
+        fn serialize(&self, value: &dyn erased_serde::Serialize) -> Result<Bytes, BoxError> {
+            // Custom serialization logic
+            Ok(serde_json::to_vec(value)?.into())
+        }
+
+        fn deserialize(&self, body: &[u8], visit: Visit<'_>) -> Result<(), BoxError> {
+            // Custom deserialization logic
+            let mut deserializer = serde_json::Deserializer::from_slice(body);
+            visit(&mut <dyn erased_serde::Deserializer>::erase(&mut deserializer))?;
+            Ok(())
+        }
+    }
+    ```
+
+    Also override `serialize_list()` and `deserialize_list()` if the format needs a wrapper around top-level lists, like XML does.
+
 === "TypeScript"
 
     Implement the `Serializer` interface:
@@ -116,7 +154,7 @@ Implement the platform's `Serializer` interface (or appropriate base type):
 
 ## Content negotiation
 
-The `supportedMediaTypes` property lists the MIME types this serializer can handle. TypedRest uses this information to:
+The supported media types list the MIME types this serializer can handle. TypedRest uses this information to:
 
 - Set the `Content-Type` header when sending requests.
 - Set the `Accept` header when receiving responses.
@@ -126,7 +164,7 @@ The first entry in the list is used as the default for outgoing requests.
 
 ## Register the serializer
 
-Pass an instance of your serializer to the [entry endpoint](../endpoints/entry.md) constructor:
+Pass an instance of your serializer to the [entry endpoint](../endpoints/entry.md) constructor or builder:
 
 === "C#"
 
@@ -152,6 +190,16 @@ Pass an instance of your serializer to the [entry endpoint](../endpoints/entry.m
         URI.create("http://example.com/"),
         serializer = MySerializer())
     ```
+
+=== "Rust"
+
+    ```rust
+    let endpoint = EntryEndpoint::builder("http://example.com/")
+        .serializer(MySerializer::default())
+        .build()?;
+    ```
+
+    You can call `serializer()` multiple times. The first serializer is used for sending. When receiving, the serializer is picked based on the `Content-Type` header.
 
 === "TypeScript"
 

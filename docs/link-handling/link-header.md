@@ -69,6 +69,21 @@ TypedRest automatically extracts links from response headers after each request.
     val collectionUri = endpoint.link("next")
     ```
 
+=== "Rust"
+
+    ```rust
+    // Perform a request
+    endpoint.read().await?;
+
+    // Get all links with a specific relation type
+    for link in endpoint.links("child") {
+        println!("URI: {}, Title: {}", link.uri, link.title.unwrap_or_default());
+    }
+
+    // Get a single link
+    let collection_uri: Url = endpoint.link("next").await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
@@ -122,6 +137,16 @@ This is a non-standard extension, but it allows servers to provide dynamic link 
     // Link: </users/{id}>; rel=user; templated=true
 
     val userUri = endpoint.linkTemplate("user", mapOf("id" to "123"))
+    // Result: http://example.com/users/123
+    ```
+
+=== "Rust"
+
+    ```rust
+    // Server response:
+    // Link: </users/{id}>; rel=user; templated=true
+
+    let user_uri = endpoint.link_template("user", &[("id", "123")]).await?;
     // Result: http://example.com/users/123
     ```
 

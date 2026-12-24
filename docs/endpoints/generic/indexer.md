@@ -44,6 +44,18 @@ Endpoint that addresses child endpoints by ID.
     val userData = user.read()
     ```
 
+=== "Rust"
+
+    ```rust
+    let users = IndexerEndpoint::<UserEndpoint>::new(&client, "users");
+
+    // Get a child endpoint by ID
+    let user: UserEndpoint = users.get("123")?;
+
+    // Use the child endpoint
+    let user_data: User = user.read().await?;
+    ```
+
 === "TypeScript"
 
     ```typescript
