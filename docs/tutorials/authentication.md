@@ -57,6 +57,41 @@ Pass a username and password when creating the entry endpoint:
     client.httpClient.defaultHeaders.set("Authorization", `Basic ${btoa("alice:secret")}`);
     ```
 
+### Links to other hosts
+
+The server may provide [links](../link-handling/index.md) that point to other hosts. TypedRest only sends the credentials to the scheme, host and port of the entry endpoint. If the other hosts should get them too, configure the HTTP client yourself:
+
+=== "C#"
+
+    ```csharp
+    var httpClient = new HttpClient();
+    httpClient.AddBasicAuth(new NetworkCredential("alice", "secret"));
+    var client = new EntryEndpoint(httpClient, new Uri("https://example.com/api/"));
+    ```
+
+=== "Java"
+
+    ```java
+    OkHttpClient httpClient = OkHttpExtensionsKt.withBasicAuth(new OkHttpClient(), new HttpCredentials("alice", "secret"));
+    EntryEndpoint client = new EntryEndpoint(URI.create("https://example.com/api/"), httpClient, new JacksonJsonSerializer());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val httpClient = OkHttpClient().withBasicAuth(HttpCredentials("alice", "secret"))
+    val client = EntryEndpoint(URI.create("https://example.com/api/"), httpClient)
+    ```
+
+=== "TypeScript"
+
+    ```typescript
+    const client = new EntryEndpoint(new URL("https://example.com/api/"), undefined, undefined, undefined, new FetchHttpClient());
+    client.httpClient.defaultHeaders.set("Authorization", `Basic ${btoa("alice:secret")}`);
+    ```
+
+    By default, this restriction applies to any `Authorization` header in `defaultHeaders`, but not to other headers.
+
 ## API keys and static bearer tokens
 
 Many APIs take a fixed key or token in a header. Add the header to the HTTP client once:
@@ -121,7 +156,7 @@ Many APIs take a fixed key or token in a header. Add the header to the HTTP clie
     client.httpClient.defaultHeaders.set("X-Api-Key", apiKey);
     ```
 
-Child endpoints share the entry endpoint's HTTP client, so this covers every request the client makes.
+Child endpoints share the entry endpoint's HTTP client, so this covers every request the client makes. This includes requests to other hosts that the server's links point to.
 
 ## OAuth 2.0 tokens that expire
 

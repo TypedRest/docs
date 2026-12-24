@@ -96,7 +96,7 @@ Typed clients are registered as transient, and `IHttpClientFactory` recycles the
 `AddTypedRest()` returns an `IHttpClientBuilder`, so all of the usual HTTP client configuration (timeouts, message handlers, resilience) is available. TypedRest adds these methods on top:
 
 `.AddBasicAuth()`
-: Sends HTTP Basic credentials. Takes either a delegate that fills in a `NetworkCredential`, e.g. from configuration, or an `ICredentials` provider that is queried for the client's URI.
+: Sends HTTP Basic credentials. Takes either a delegate that fills in a `NetworkCredential`, e.g. from configuration, or an `ICredentials` provider that is queried for the client's URI. The credentials are only sent if the scheme, host and port match that of the client's URI.
 
 `.AddOAuthHandler()`
 : Adds the [OAuth handler](#oauth-20) from TypedRest.OAuth. Takes a delegate that configures `OAuthOptions`, a delegate that builds them from the `IServiceProvider`, or the identity server URI, client ID and client secret directly. Options are created separately for each client, so several clients in one application can authenticate against different identity servers. Options set with a configuring delegate or passed directly are registered as named options under the name of the client's `HttpClient`.
