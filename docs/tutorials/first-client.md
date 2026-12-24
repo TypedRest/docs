@@ -402,7 +402,7 @@ When the server responds with an error status, TypedRest throws an exception (or
     }
     ```
 
-If the response body is JSON with a `message` or `details` field, its text becomes the exception message. See [Error handling](../error-handling/index.md) for the full mapping of status codes.
+If the response body is JSON with a `message`, `detail` (as in [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details) or `details` field, its text becomes the exception message. See [Error handling](../error-handling/index.md) for the full mapping of status codes.
 
 ## Next steps
 
