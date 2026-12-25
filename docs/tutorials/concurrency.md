@@ -207,6 +207,9 @@ Use strong ETags (`"..."`) if you can. Weak ones (`W/"..."`) work with `If-None-
 
 A `Last-Modified` header works as a fallback: without an `ETag`, TypedRest sends `If-Modified-Since` when reading and `If-Unmodified-Since` when setting or deleting. With a weak ETag, it uses the fallback only for setting and deleting. Timestamps have a resolution of one second, so prefer strong ETags if changes can happen faster than that.
 
+!!! note "Browser limitations"
+    In browsers, TypedRest for TypeScript only uses the fallback for requests to the page's own origin. For other origins, browsers would block these headers unless the server's CORS configuration allows them.
+
 ## Next steps
 
 - [Testing your client](testing.md): simulate a `412` to test your conflict handling.
