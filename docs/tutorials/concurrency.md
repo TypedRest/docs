@@ -129,7 +129,17 @@ The example below plays both Alice and Bob, using two endpoint objects for the s
 
     Keep the endpoint in a variable for the whole read-modify-write cycle, as in the examples above.
 
-    Every set or delete discards the stored ETag. A successful set stores the new one if the server sends it; a failed set leaves none. So after catching the `412` above, calling `bob.SetAsync(bobCopy)` again would send no `If-Match` and overwrite Alice's change after all.
+## Saving again after a failure
+
+An endpoint keeps its stored ETag until a set, merge or delete succeeds. A successful set then stores the new ETag if the server sends one; otherwise nothing is stored until the next read. A failed request changes nothing, so trying again is still protected:
+
+- **After a conflict**, saving again fails with `412` again. Bob has to read the contact first. That read also stores the new ETag, so he must apply his change to the entity it returns. Saving his old `bobCopy` after the read would overwrite Alice's change after all.
+- **After a network or server error**, saving again only succeeds if the entity is still at the version you read. If the first attempt did reach the server and only the response got lost, you get a `412` caused by your own change. Read the entity again to find out.
+
+To overwrite the entity no matter what changed, set it using a new endpoint object, which has no stored ETag.
+
+!!! warning "One save at a time"
+    Do not start several saves at once on the same endpoint object. If one of them succeeds, the endpoint no longer has a stored ETag. Repeating one that was rejected, without reading first, would then overwrite the change that succeeded.
 
 ## Retrying automatically
 
