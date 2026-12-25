@@ -193,7 +193,9 @@ TypedRest only sends conditional requests if the server cooperates:
 
 If a response is marked with `Cache-Control: no-store`, TypedRest only keeps the ETag and not the content. Saving is still protected, but reading always downloads the entity again.
 
-A `Last-Modified` header works as a fallback when there is no `ETag` or only a weak one (`W/"..."`), which cannot be used with `If-Match`: TypedRest then sends `If-Unmodified-Since` and `If-Modified-Since` instead. Timestamps have a resolution of one second, so prefer ETags if changes can happen faster than that. TypedRest for TypeScript only supports ETags.
+Use strong ETags (`"..."`) if you can. Weak ones (`W/"..."`) work with `If-None-Match`, so they still save bandwidth when reading, but they cannot be used with `If-Match`. TypedRest therefore does not send them when setting or deleting.
+
+A `Last-Modified` header works as a fallback: without an `ETag`, TypedRest sends `If-Modified-Since` when reading and `If-Unmodified-Since` when setting or deleting. With a weak ETag, it uses the fallback only for setting and deleting. Timestamps have a resolution of one second, so prefer strong ETags if changes can happen faster than that.
 
 ## Next steps
 
